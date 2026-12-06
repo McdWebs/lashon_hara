@@ -50,6 +50,15 @@ export const adminApi = {
   remove: (id: string) => adminRequest(`/media/${id}`, { method: "DELETE" }),
 };
 
+export type ImageDraft = { id: string; productId: number; productName: string; index: number; oldSrc: string; newUrl: string };
+
+/** Upgraded product photos waiting for approval. Nothing changes in the store until they are confirmed. */
+export const imageDraftsApi = {
+  list: () => adminRequest<{ items: ImageDraft[] }>("/image-drafts"),
+  apply: (ids?: string[]) => adminRequest<{ applied: number; skipped: number; failedProducts: number[] }>("/image-drafts/apply", { method: "POST", body: JSON.stringify(ids ? { ids } : {}) }),
+  cancel: (ids?: string[]) => adminRequest<{ cancelled: number }>("/image-drafts/cancel", { method: "POST", body: JSON.stringify(ids ? { ids } : {}) }),
+};
+
 export const MAX_PHOTO = 10 * 1024 * 1024;
 export const MAX_VIDEO = 150 * 1024 * 1024;
 export const ACCEPT = "image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime";

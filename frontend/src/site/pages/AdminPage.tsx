@@ -3,6 +3,7 @@ import { adminConfig, type StoredConfig } from "../../lib/adminConfig";
 import { adminApi, adminToken } from "../../lib/media";
 import { CalendarSection } from "../admin/CalendarSection";
 import { CounterSection } from "../admin/CounterSection";
+import { ImageDraftsSection } from "../admin/ImageDraftsSection";
 import { ImagesSection } from "../admin/ImagesSection";
 import { FlagsSection } from "../admin/FlagsSection";
 import { LecturesSection } from "../admin/LecturesSection";
@@ -21,6 +22,7 @@ const SECTIONS = [
   { key: "lectures", label: "הרצאות", page: "/activity" },
   { key: "calendar", label: "יומן ותאריכים", page: "/activity" },
   { key: "products", label: "מוצרים", page: "/shop" },
+  { key: "imageDrafts", label: "אישור תמונות מוצרים", page: "/shop" },
   { key: "categories", label: "קטגוריות", page: "/shop" },
   { key: "shop", label: "חנות", page: "/shop" },
   { key: "newCollection", label: "הקולקציה החדשה", page: "/" },
@@ -149,6 +151,7 @@ function Manager({ onLogout }: { onLogout: (notice?: string) => void }) {
           {section === "lectures" ? (stored ? <LecturesSection stored={stored} onSaved={() => void reload()} /> : loading) : null}
           {section === "calendar" ? (stored ? <CalendarSection stored={stored} onSaved={() => void reload()} /> : loading) : null}
           {section === "products" ? (stored ? <ProductsSection stored={stored} onSaved={() => void reload()} /> : loading) : null}
+          {section === "imageDrafts" ? <ImageDraftsSection /> : null}
           {section === "categories" ? (stored ? <CategoriesSection stored={stored} /> : loading) : null}
           {section === "shop" ? (stored ? <ShopSection stored={stored} onSaved={() => void reload()} /> : loading) : null}
           {section === "counter" ? (stored ? <CounterSection stored={stored} onSaved={() => void reload()} /> : loading) : null}

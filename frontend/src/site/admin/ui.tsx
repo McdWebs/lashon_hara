@@ -17,6 +17,7 @@ export const ERRORS: Record<string, string> = {
   store_unavailable: "החנות לא זמינה כרגע. נסו שוב עוד רגע.",
   category_exists: "כבר יש קטגוריה בשם הזה.",
   product_not_found: "המוצר לא נמצא.",
+  photo_not_found: "התמונה כבר לא קיימת במוצר.",
   calendar_too_large: "קובץ היומן גדול מדי.",
 };
 

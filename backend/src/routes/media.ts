@@ -8,6 +8,7 @@ import { issueToken, loginAllowed, passwordMatches, recordFailedLogin, requireAd
 import { adminConfigRouter } from "./siteConfig.js";
 import { adminStoriesRouter } from "./stories.js";
 import { adminProductsRouter } from "./adminProducts.js";
+import { adminImageDraftsRouter } from "./adminImageDrafts.js";
 import { deleteObject, publicUrlFor, r2Configured, signUpload } from "../services/r2.js";
 
 const WORLDS = ["idf", "ambassadors"] as const;
@@ -62,6 +63,7 @@ adminRouter.use(requireAdmin);
 adminRouter.use(adminConfigRouter);
 adminRouter.use(adminStoriesRouter);
 adminRouter.use(adminProductsRouter);
+adminRouter.use(adminImageDraftsRouter);
 
 adminRouter.get("/media/:world", async (req, res) => {
   const world = worldSchema.safeParse(req.params.world);

@@ -107,6 +107,12 @@ export async function adminUpdateProduct(id: string, input: ProductInput) {
   return adminProduct((await wc(`/products/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(toStore(input)) })).data);
 }
 
+/** Replaces only the photo list of a product (a photo in the library keeps its id, a new link is fetched by the store). Nothing else on the product is touched. */
+export async function adminSetImages(id: string | number, images: Array<{ id?: number; src?: string; alt?: string }>) {
+  const sent = images.map((i) => (i.id ? { id: i.id } : { src: i.src, alt: i.alt ?? "" }));
+  return adminProduct((await wc(`/products/${encodeURIComponent(String(id))}`, { method: "PUT", body: JSON.stringify({ images: sent }) })).data);
+}
+
 export type AdminVariation = { id: number; label: string; imageId: number; imageSrc: string };
 
 /** The options of a variable product (each color or size) with the photo each one has now. The label names only the attributes the variation fixes. */

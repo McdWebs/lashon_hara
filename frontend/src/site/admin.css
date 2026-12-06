@@ -543,3 +543,23 @@
 .adm-pimg-chips em button { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 999px; background: rgba(255,255,255,.2); color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .adm-pimg-chips em button:hover { background: var(--red); }
 .adm-pimg-chips em button svg { width: 12px; height: 12px; }
+
+/* ---- product photo drafts: before / after, confirm all / choose / cancel ---- */
+.adm-drafts-bar { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
+.adm-drafts-bar .adm-btn.on { box-shadow: inset 0 0 0 2px var(--ink); }
+.adm-drafts-sel { position: sticky; top: 8px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 14px; padding: 10px 14px; background: #FFFFFF; border-radius: 12px; box-shadow: 0 6px 24px rgba(13,13,13,.14); }
+.adm-drafts-sel .adm-btn { margin-inline-start: auto; }
+.adm-drafts { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
+.adm-draft-p { display: grid; gap: 10px; }
+.adm-draft-n { font-weight: 700; }
+.adm-draft { display: grid; gap: 8px; padding: 10px; border-radius: 12px; box-shadow: inset 0 0 0 1.5px rgba(13,13,13,.12); }
+.adm-draft.on { box-shadow: inset 0 0 0 2.5px var(--red); }
+.adm-draft-c { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+.adm-draft-c.plain { cursor: default; color: rgba(13,13,13,.6); }
+.adm-draft-c input { width: 20px; height: 20px; accent-color: var(--red); }
+.adm-draft-f { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.adm-draft-f figure, .adm-view2 figure { margin: 0; display: grid; gap: 4px; text-align: center; font-size: 13px; }
+.adm-draft-f img { width: 100%; aspect-ratio: 4 / 5; object-fit: contain; background: #F2F2F2; border-radius: 8px; }
+.adm-view2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: min(96vw, 1100px); color: #FFFFFF; }
+.adm-view2 img { width: 100%; max-height: 82vh; object-fit: contain; border-radius: 8px; background: #FFFFFF; }
+@media (max-width: 640px) { .adm-view2 { grid-template-columns: 1fr; overflow: auto; max-height: 92vh; } }
