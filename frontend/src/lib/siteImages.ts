@@ -41,7 +41,7 @@ export const IMAGE_SLOTS: ImageSlot[] = [
   { key: "about-q2", label: "שגריר: לירן דנינו", group: ABOUT, fallback: "/images/site/q2.jpg", width: 900, shape: "tall" },
   { key: "activity-schools", label: "בתי ספר והרצאות", group: ACTIVITY, fallback: "/images/activity/schools.jpg", width: 1200, shape: "wide" },
   { key: "activity-ambassadors", label: "שגרירים", group: ACTIVITY, fallback: "/images/site/static.jpg", width: 1200, shape: "wide" },
-  { key: "activity-stories", label: "סיפורים", group: ACTIVITY, fallback: "/images/site/founder.jpg", width: 1200, shape: "wide" },
+  { key: "activity-stories", label: "סיפורים", group: ACTIVITY, fallback: "/images/activity/stories.jpg", width: 1200, shape: "wide" },
   { key: "join-ambassadors", label: "להצטרף לצוות השגרירים", group: JOIN, fallback: "/images/site/static.jpg", width: 900, shape: "wide" },
   { key: "join-bracelets", label: "לחלק צמידים בעצמכם", group: JOIN, fallback: "/images/fabric_bracelet/black_bracelet.jpeg", width: 900, shape: "wide" },
   { key: "join-school", label: "להביא את זה לבית הספר", group: JOIN, fallback: "/images/store_images/hands_heart_sign.jpg", width: 900, shape: "wide" },
