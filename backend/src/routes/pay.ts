@@ -43,7 +43,19 @@ function basicAuth() {
   return Buffer.from(`${process.env.WC_CONSUMER_KEY ?? ""}:${process.env.WC_CONSUMER_SECRET ?? ""}`).toString("base64");
 }
 
-async function loadOrder(id: string): Promise<WcOrder | null> {
+const lookups = new Map<string, Promise<WcOrder | null>>();
+
+/** Requests that arrive together share one lookup. Nothing is kept afterwards, so the status is always current. */
+function loadOrder(id: string): Promise<WcOrder | null> {
+  let lookup = lookups.get(id);
+  if (!lookup) {
+    lookup = fetchOrder(id).finally(() => lookups.delete(id));
+    lookups.set(id, lookup);
+  }
+  return lookup;
+}
+
+async function fetchOrder(id: string): Promise<WcOrder | null> {
   const res = await fetch(`${env.wcOrigin}/wp-json/wc/v3/orders/${id}`, {
     headers: { Authorization: `Basic ${basicAuth()}`, Accept: "application/json" },
     signal: AbortSignal.timeout(15_000),
@@ -109,6 +121,55 @@ payRouter.get("/:id", async (req, res) => {
   }
 });
 
+const FRAME_TTL_MS = 10 * 60_000;
+const frames = new Map<number, { stamp: string; expires: number; src: Promise<string | null> }>();
+
+/** Reads the card form's address out of the store's payment page, which takes WordPress a few seconds. */
+async function fetchFrame(paymentUrl: string): Promise<string | null> {
+  const pageUrl = new URL(paymentUrl);
+  if (pageUrl.origin !== new URL(env.wcOrigin).origin) return null;
+  // Without pay_for_order the store's payment page shows the payment company's card form straight away.
+  pageUrl.searchParams.delete("pay_for_order");
+  const page = await fetch(pageUrl, { headers: { "User-Agent": "lashon-hara-bff", Accept: "text/html" }, signal: AbortSignal.timeout(20_000) });
+  const html = await page.text();
+  return (
+    html.match(/<iframe[^>]*\ssrc="(https:\/\/[^"]+)"/gi)
+      ?.map((tag) => tag.match(/src="([^"]+)"/)?.[1] ?? "")
+      .map((src) => src.replace(/&#0?38;|&amp;/g, "&"))
+      .find((src) => FRAME_HOSTS.has(new URL(src).hostname)) ?? null
+  );
+}
+
+/**
+ * The card form's address for this order, prepared once and reused while the order is still waiting.
+ * A failed payment, a changed total or a retry gets a new one.
+ */
+function frameFor(order: WcOrder, fresh = false): Promise<string | null> {
+  const stamp = `${order.total}|${order.payment_url}`;
+  const kept = frames.get(order.id);
+  if (!fresh && order.status === "pending" && kept && kept.stamp === stamp && kept.expires > Date.now()) return kept.src;
+
+  for (const [id, entry] of frames) if (entry.expires <= Date.now()) frames.delete(id);
+  const src = fetchFrame(order.payment_url);
+  const entry = { stamp, expires: Date.now() + FRAME_TTL_MS, src };
+  frames.set(order.id, entry);
+  const drop = () => {
+    if (frames.get(order.id) === entry) frames.delete(order.id);
+  };
+  src.then((found) => !found && drop(), drop);
+  return src;
+}
+
+/** Called when an order is created, so the card form is ready by the time the customer reaches the payment screen. */
+export async function warmPayment(id: unknown, key: unknown): Promise<void> {
+  try {
+    const order = await verified(String(id), key);
+    if (order && PAYABLE.has(order.status)) await frameFor(order);
+  } catch (err) {
+    console.error("pay frame warm failed", err instanceof Error ? err.message : err);
+  }
+}
+
 /** The payment company's signed card page for this order, as the store's own payment page embeds it. */
 payRouter.get("/:id/frame", async (req, res) => {
   try {
@@ -121,25 +182,13 @@ payRouter.get("/:id/frame", async (req, res) => {
       res.status(409).json({ error: "not_payable", status: order.status });
       return;
     }
-    const pageUrl = new URL(order.payment_url);
-    if (pageUrl.origin !== new URL(env.wcOrigin).origin) {
-      res.status(502).json({ error: "frame_unavailable" });
-      return;
-    }
-    // Without pay_for_order the store's payment page shows the payment company's card form straight away.
-    pageUrl.searchParams.delete("pay_for_order");
-    const page = await fetch(pageUrl, { headers: { "User-Agent": "lashon-hara-bff", Accept: "text/html" }, signal: AbortSignal.timeout(20_000) });
-    const html = await page.text();
-    const match = html.match(/<iframe[^>]*\ssrc="(https:\/\/[^"]+)"/gi)
-      ?.map((tag) => tag.match(/src="([^"]+)"/)?.[1] ?? "")
-      .map((src) => src.replace(/&#0?38;|&amp;/g, "&"))
-      .find((src) => FRAME_HOSTS.has(new URL(src).hostname));
-    if (!match) {
+    const src = await frameFor(order, req.query.fresh === "1");
+    if (!src) {
       res.status(502).json({ error: "frame_unavailable" });
       return;
     }
     res.set("Cache-Control", "no-store");
-    res.json({ src: match });
+    res.json({ src });
   } catch (err) {
     console.error("pay frame lookup failed", err instanceof Error ? err.message : err);
     res.status(502).json({ error: "frame_unavailable" });

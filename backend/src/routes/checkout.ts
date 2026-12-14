@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import * as wcCart from "../services/wcCart.js";
 import { checkoutPayload } from "../utils/schemas.js";
+import { warmPayment } from "./pay.js";
 
 export const checkoutRouter = Router();
 
@@ -31,6 +32,8 @@ checkoutRouter.post("/", async (req, res) => {
     });
     relay(res, result);
     res.status(result.status).json(result.data);
+    const order = result.data as { order_id?: number; order_key?: string } | null;
+    if (order?.order_id && order.order_key) void warmPayment(order.order_id, order.order_key);
   } catch (err) {
     console.error(err);
     res.status(502).json({ error: "checkout_unavailable" });

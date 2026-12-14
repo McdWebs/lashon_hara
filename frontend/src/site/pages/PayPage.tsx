@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { t, Link, useNavigate } from "../i18n";
 import { useContact } from "../contact";
-import { fetchPayFrame, fetchPayOrder, type PayOrder } from "../../lib/pay";
+import { fetchPayFrame, fetchPayOrder, prefetchPayFrame, type PayOrder } from "../../lib/pay";
 import { OrderSummary } from "../OrderSummary";
 import { Icon, Title, usePageTitle } from "../ui";
 
@@ -32,7 +32,7 @@ function CardFrame({ id, orderKey }: { id: string; orderKey: string }) {
     setSrc(null);
     setFailed(false);
     setLoaded(false);
-    fetchPayFrame(id, orderKey)
+    fetchPayFrame(id, orderKey, attempt > 0)
       .then((url) => !cancelled && setSrc(url))
       .catch(() => !cancelled && setFailed(true));
     return () => {
@@ -79,6 +79,15 @@ export function PayPage() {
   const { openContact } = useContact();
   const [load, setLoad] = useState<Load>({ state: "loading" });
 
+  // Open the connection to the payment company before its card page is asked for.
+  useEffect(() => {
+    const link = document.createElement("link");
+    link.rel = "preconnect";
+    link.href = "https://pay.hyp.co.il";
+    document.head.appendChild(link);
+    return () => link.remove();
+  }, []);
+
   // Not for search engines: a payment link is private.
   useEffect(() => {
     const meta = document.createElement("meta");
@@ -99,6 +108,7 @@ export function PayPage() {
       return;
     }
     let cancelled = false;
+    prefetchPayFrame(id, key);
     fetchPayOrder(id, key)
       .then((order) => !cancelled && setLoad({ state: "ready", order }))
       .catch((err) => !cancelled && setLoad({ state: err instanceof Error && err.message === "order_not_found" ? "invalid" : "error" }));
