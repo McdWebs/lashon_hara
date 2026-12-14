@@ -1,6 +1,12 @@
 {
   "redirects": [
     {
+      "source": "/",
+      "has": [{ "type": "query", "key": "wc-api" }],
+      "destination": "https://store.lashonhara.co.il/",
+      "permanent": false
+    },
+    {
       "source": "/about-us/",
       "destination": "/who-we-are",
       "permanent": true
