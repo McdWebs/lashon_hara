@@ -389,9 +389,10 @@
 .adm-orow.drag { opacity: .4; }
 .adm-orow.over { box-shadow: inset 0 3px 0 var(--red); background: #FFF6F6; }
 .adm-grip { flex: none; display: inline-flex; color: #A8A8A8; touch-action: none; }
-.adm-pos { flex: none; min-width: 30px; text-align: center; font-size: 14px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+.adm-pos { flex: none; min-width: 30px; height: 30px; padding: 0 4px; border: 0; border-radius: 8px; background: none; font: inherit; text-align: center; font-size: 14px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; cursor: pointer; transition: background .15s ease, color .15s ease; }
+.adm-pos:hover { background: var(--soft); color: var(--ink); }
 .adm-top { height: 40px; align-self: center; }
-@media (max-width: 560px) { .adm-grip { display: none; } .adm-pos { min-width: 22px; } .adm-top { display: none; } .adm-vsw { flex: 1; } .adm-vsw button { flex: 1; padding: 0 8px; } }
+@media (max-width: 560px) { .adm-top { display: none; } .adm-vsw { flex: 1; } .adm-vsw button { flex: 1; padding: 0 8px; } }
 
 .adm-hact { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
 .adm-vsw { margin: 0; }
@@ -606,3 +607,32 @@
 .adm-bulk-list summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--ink2); padding: 4px 2px; }
 .adm-bulk-list ul { margin: 8px 0 0; padding-inline-start: 20px; font-size: 14px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; max-height: 200px; overflow: auto; }
 @media (min-width: 900px) { .adm-bulk { max-width: 640px; } }
+
+/* ---- shop order on phones: drag by the handle with a finger, tap the number to move a product anywhere ---- */
+.adm-orow.drag { position: relative; z-index: 5; }
+.adm-place { width: 100%; max-width: 440px; padding: 18px; display: flex; flex-direction: column; gap: 16px; animation: adm-pop .3s var(--ease) both; }
+.adm-place-h { display: flex; align-items: center; gap: 12px; }
+.adm-place-h img, .adm-place-h .adm-pnoimg { flex: none; width: 52px; height: 52px; border-radius: 10px; object-fit: cover; background: var(--soft); display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
+.adm-place-q { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.adm-place-q .adm-btn { height: 48px; padding: 0 12px; white-space: nowrap; }
+.adm-place-n { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
+.adm-place-n label { font-size: 14px; font-weight: 600; color: var(--ink2); white-space: nowrap; }
+.adm-place-n .adm-in { text-align: center; }
+.adm-place-n .adm-btn { height: 48px; }
+@media (max-width: 560px) {
+  .adm-otabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; }
+  .adm-otabs::-webkit-scrollbar { display: none; }
+  .adm-otab { flex: none; }
+  .adm-orow { gap: 8px; padding: 8px 0; cursor: default; }
+  .adm-orow.drag { opacity: 1; background: #FFFFFF; border-radius: 12px; box-shadow: 0 12px 30px rgba(13,13,13,.22); }
+  .adm-orow .adm-grip { order: 9; width: 40px; height: 52px; margin-inline-start: -4px; align-items: center; justify-content: center; color: #8A8A8A; border-radius: 10px; }
+  .adm-orow .adm-grip:active { background: var(--soft); }
+  .adm-orow img, .adm-orow .adm-pnoimg { width: 48px; height: 48px; }
+  .adm-orow .adm-pos { min-width: 34px; height: 34px; background: var(--soft); color: var(--ink); font-size: 13px; }
+  .adm-orow .adm-pname { font-size: 15px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
+  .adm-ord-a { flex-direction: column; gap: 4px; }
+  .adm-ord-a .adm-ib { width: 34px; height: 30px; border-radius: 8px; }
+  .adm-ordbar { font-size: 13px; }
+  .adm-place { max-width: none; border-radius: 22px 22px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); animation: adm-sheet-up .35s var(--ease) both; }
+  .adm-place-n { grid-template-columns: 1fr auto; } .adm-place-n label { grid-column: 1 / -1; }
+}
