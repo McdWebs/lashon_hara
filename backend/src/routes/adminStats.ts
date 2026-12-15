@@ -15,6 +15,27 @@ type Cache = { at: number; value: unknown };
 const cache = new Map<number, Cache>();
 
 const num = (v: unknown) => Number(v) || 0;
+
+/**
+ * The lecture seat sales run on their own page but through the same store. Their orders are not this shop's
+ * sales, so they are left out. Set STATS_EXCLUDE_PRODUCT_IDS (comma separated) to change which products.
+ */
+const OTHER_SALES = new Set(
+  (process.env.STATS_EXCLUDE_PRODUCT_IDS ?? "50061")
+    .split(",")
+    .map((id) => Number(id.trim()))
+    .filter(Boolean),
+);
+
+/** The order without the other page's products, or null when nothing of this shop is left in it. */
+function shopPart(o: Raw): Raw | null {
+  const lines = (o.line_items ?? []) as Raw[];
+  const other = lines.filter((l) => OTHER_SALES.has(num(l.product_id)));
+  if (!other.length) return o;
+  if (other.length === lines.length) return null;
+  const removed = other.reduce((s, l) => s + num(l.total) + num(l.total_tax), 0);
+  return { ...o, line_items: lines.filter((l) => !OTHER_SALES.has(num(l.product_id))), total: String(Math.max(0, num(o.total) - removed)) };
+}
 const top = (map: Record<string, number>, n = 8, decode = false) =>
   Object.entries(map)
     .sort((a, b) => b[1] - a[1])
@@ -34,7 +55,8 @@ async function build(days: number) {
   const from = dates[0];
   const to = dates[days - 1];
   // A little before the first day, so the shop's day boundary never cuts an order off.
-  const orders = (await adminListOrders(new Date(today.getTime() - (days + 1) * DAY_MS).toISOString().slice(0, 19))).filter((o) => dates.includes(orderDay(o)));
+  const orders = (await adminListOrders(new Date(today.getTime() - (days + 1) * DAY_MS).toISOString().slice(0, 19))).map(shopPart)
+    .filter((o): o is Raw => o !== null && dates.includes(orderDay(o)));
   const counters = await readCounters(from, to);
   const trackedSince = await firstTrackedDay();
 
