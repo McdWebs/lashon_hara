@@ -8,7 +8,6 @@ import { issueToken, loginAllowed, passwordMatches, recordFailedLogin, requireAd
 import { adminConfigRouter } from "./siteConfig.js";
 import { adminStoriesRouter } from "./stories.js";
 import { adminProductsRouter } from "./adminProducts.js";
-import { adminImageDraftsRouter } from "./adminImageDrafts.js";
 import { adminStatsRouter } from "./adminStats.js";
 import { deleteObject, publicUrlFor, r2Configured, signUpload } from "../services/r2.js";
 
@@ -64,7 +63,6 @@ adminRouter.use(requireAdmin);
 adminRouter.use(adminConfigRouter);
 adminRouter.use(adminStoriesRouter);
 adminRouter.use(adminProductsRouter);
-adminRouter.use(adminImageDraftsRouter);
 adminRouter.use(adminStatsRouter);
 
 adminRouter.get("/media/:world", async (req, res) => {
