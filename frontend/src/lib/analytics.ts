@@ -1,3 +1,5 @@
+import { visitStep, type Step } from "./visits";
+
 export type AnalyticsEvent =
   | "cta_hero_join_clicked"
   | "cta_school_clicked"
@@ -137,7 +139,15 @@ export function initAnalytics() {
   if (getConsent() === "accepted") loadAnalytics();
 }
 
+const VISIT_STEPS: Partial<Record<AnalyticsEvent, Step>> = {
+  product_viewed: "product",
+  product_added_to_cart: "cart",
+  checkout_started: "checkout",
+};
+
 export function track(event: AnalyticsEvent, params: Record<string, unknown> = {}) {
+  const step = VISIT_STEPS[event];
+  if (step) visitStep(step);
   const payload = { event, ...params };
   if (window.gtag) {
     window.gtag("event", event, params);

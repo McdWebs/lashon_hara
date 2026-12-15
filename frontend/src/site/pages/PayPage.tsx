@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { t, Link, useNavigate } from "../i18n";
 import { useContact } from "../contact";
+import { visitStep } from "../../lib/visits";
 import { fetchPayFrame, fetchPayOrder, prefetchPayFrame, type PayOrder } from "../../lib/pay";
 import { OrderSummary } from "../OrderSummary";
 import { Icon, Title, usePageTitle } from "../ui";
@@ -118,6 +119,10 @@ export function PayPage() {
   }, [id, key]);
 
   const order = load.state === "ready" ? load.order : null;
+
+  useEffect(() => {
+    if (order?.payable) visitStep("pay");
+  }, [order?.payable]);
 
   // Already paid, or paid while this page is open: go to the thank-you page.
   useEffect(() => {

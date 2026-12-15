@@ -144,6 +144,45 @@ export async function adminVariationImages(productId: string | number): Promise<
   }
 }
 
+export type BulkChange = {
+  addCategories: number[];
+  removeCategories: number[];
+  status?: "publish" | "draft";
+  stockStatus?: "instock" | "outofstock";
+};
+
+/**
+ * One change applied to many products at once (for example, put them all in a category). Each product's own
+ * categories are read first, so adding or removing one keeps the others. The store takes up to 100 per request.
+ */
+export async function adminBulkUpdate(ids: number[], change: BulkChange) {
+  const updated: AdminProduct[] = [];
+  const failed: number[] = [];
+  for (let at = 0; at < ids.length; at += 100) {
+    const chunk = ids.slice(at, at + 100);
+    const { data } = await wc(`/products?${new URLSearchParams({ include: chunk.join(","), per_page: "100", status: "any" })}`);
+    const update = (data as unknown as Raw[]).map((p) => {
+      const now = ((p.categories as Raw[]) ?? []).map((c) => Number(c.id));
+      const next = [...new Set([...now, ...change.addCategories])].filter((id) => !change.removeCategories.includes(id));
+      return {
+        id: p.id as number,
+        ...(change.addCategories.length || change.removeCategories.length ? { categories: next.map((id) => ({ id })) } : {}),
+        ...(change.status ? { status: change.status } : {}),
+        ...(change.stockStatus ? { stock_status: change.stockStatus } : {}),
+      };
+    });
+    const found = new Set(update.map((u) => u.id));
+    failed.push(...chunk.filter((id) => !found.has(id)));
+    if (update.length === 0) continue;
+    const result = (await wc("/products/batch", { method: "POST", body: JSON.stringify({ update }) })).data;
+    for (const p of (result.update as Raw[]) ?? []) {
+      if (p.error || !p.id) failed.push(Number(p.id) || 0);
+      else updated.push(adminProduct(p));
+    }
+  }
+  return { updated, failed: failed.filter(Boolean) };
+}
+
 /** To the store's trash, where it can still be restored. */
 export async function adminTrashProduct(id: string) {
   await wc(`/products/${encodeURIComponent(id)}`, { method: "DELETE" });
@@ -184,4 +223,15 @@ export async function adminUpdateCategory(id: string, input: { name: string; par
 /** Categories have no trash: this removes it for good. The products in it stay, without it. */
 export async function adminDeleteCategory(id: string) {
   await wc(`/products/categories/${encodeURIComponent(id)}?force=true`, { method: "DELETE" });
+}
+
+/** The orders created since a moment, newest first, for the statistics. Up to 1000. */
+export async function adminListOrders(afterIso: string) {
+  const all: Raw[] = [];
+  for (let page = 1; page <= 10; page += 1) {
+    const { data, headers } = await wc(`/orders?after=${encodeURIComponent(afterIso)}&per_page=100&page=${page}&orderby=date&order=desc`);
+    all.push(...(data as unknown as Raw[]));
+    if (page >= Number(headers.get("x-wp-totalpages") ?? 1)) break;
+  }
+  return all;
 }

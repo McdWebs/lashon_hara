@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { adminCreateCategory, adminCreateProduct, adminDeleteCategory, adminGetProduct, adminListCategories, adminSetVariationImage, adminVariations, adminListProducts, adminTrashProduct, adminUpdateCategory, adminUpdateProduct, WcAdminError } from "../services/wcAdmin.js";
+import { adminBulkUpdate, adminCreateCategory, adminCreateProduct, adminDeleteCategory, adminGetProduct, adminListCategories, adminSetVariationImage, adminVariations, adminListProducts, adminTrashProduct, adminUpdateCategory, adminUpdateProduct, WcAdminError } from "../services/wcAdmin.js";
 import { getOrders } from "../services/productOrder.js";
 import { orderedItems } from "../services/productIndex.js";
 import crypto from "node:crypto";
@@ -85,6 +85,32 @@ async function applyVariationLinks(productId: string, saved: { images: Array<{ i
     if (imageId && now.imageId !== imageId) await adminSetVariationImage(productId, link.variationId, imageId);
   }
 }
+
+/** One change for many products at once: categories added or removed, published or draft, in or out of stock. */
+adminProductsRouter.post("/products/bulk", async (req, res) => {
+  const parsed = z
+    .object({
+      ids: z.array(z.number().int().positive()).min(1).max(500),
+      addCategories: z.array(z.number().int().positive()).max(30).default([]),
+      removeCategories: z.array(z.number().int().positive()).max(30).default([]),
+      status: z.enum(["publish", "draft"]).optional(),
+      stockStatus: z.enum(["instock", "outofstock"]).optional(),
+    })
+    .refine((b) => b.addCategories.length || b.removeCategories.length || b.status || b.stockStatus)
+    .safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "invalid_payload" });
+    return;
+  }
+  const { ids, ...change } = parsed.data;
+  try {
+    const result = await adminBulkUpdate([...new Set(ids)], change);
+    purgeCatalog();
+    res.json(result);
+  } catch (err) {
+    fail(res, err);
+  }
+});
 
 adminProductsRouter.get("/products/:id", async (req, res) => {
   try {

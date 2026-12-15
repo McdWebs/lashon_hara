@@ -563,3 +563,66 @@
 .adm-view2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: min(96vw, 1100px); color: #FFFFFF; }
 .adm-view2 img { width: 100%; max-height: 82vh; object-fit: contain; border-radius: 8px; background: #FFFFFF; }
 @media (max-width: 640px) { .adm-view2 { grid-template-columns: 1fr; overflow: auto; max-height: 92vh; } }
+
+/* statistics */
+.adm-st { display: flex; flex-direction: column; gap: 22px; transition: opacity .2s ease; }
+.adm-st.busy { opacity: .55; }
+.adm-st-note { padding: 12px 16px; border-radius: 12px; background: #FFF6DB; color: #5C4500; font-size: 14px; }
+.adm-st-empty { color: var(--muted); font-size: 14px; }
+.adm-st-h { margin: 10px 0 0; font-size: 14px; font-weight: 800; }
+.adm-st-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+@media (max-width: 820px) { .adm-st-2 { grid-template-columns: 1fr; } }
+.adm-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 1000px) { .adm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.adm-kpi { display: flex; flex-direction: column; gap: 4px; padding: 18px 20px; border-radius: 16px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(13,13,13,.06); }
+.adm-kpi span { color: var(--muted); font-size: 14px; font-weight: 600; }
+.adm-kpi b { font-size: 30px; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.adm-kpi small { color: var(--muted); font-size: 13px; }
+.adm-kpi.bad b { color: var(--red2); }
+.adm-chart svg { display: block; width: 100%; height: 220px; overflow: visible; }
+.adm-chart .st-bar { fill: var(--ink); } .adm-chart rect.st-bar:hover { fill: var(--red); }
+.adm-chart text { fill: var(--muted); font-size: 11px; }
+.adm-chart .st-line { stroke: var(--red); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.adm-chart-k { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 13px; }
+.adm-chart-k .k { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-inline-start: 10px; }
+.adm-chart-k .k.st-bar { background: var(--ink); } .adm-chart-k .k.st-line { height: 3px; background: var(--red); }
+.adm-funnel, .adm-rank { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.adm-funnel li { display: grid; grid-template-columns: 130px minmax(0, 1fr) 64px 150px; align-items: center; gap: 12px; font-size: 15px; }
+.adm-rank li { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto auto; align-items: center; gap: 12px; font-size: 14px; }
+.adm-funnel .n, .adm-rank .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-funnel .t, .adm-rank .t { height: 10px; border-radius: 999px; background: #ECECEC; overflow: hidden; }
+.adm-funnel .t i, .adm-rank .t i { display: block; height: 100%; min-width: 2px; border-radius: 999px; background: var(--ink); transition: width .4s var(--ease); }
+.adm-funnel li:last-child .t i { background: var(--red); }
+.adm-funnel b, .adm-rank b { font-variant-numeric: tabular-nums; text-align: end; }
+.adm-funnel small, .adm-rank small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+@media (max-width: 640px) { .adm-funnel li { grid-template-columns: 96px minmax(0, 1fr) 52px; } .adm-funnel small { display: none; } }
+.adm-st-scroll { overflow-x: auto; }
+.adm-st-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.adm-st-table th { padding: 8px 10px; text-align: start; color: var(--muted); font-size: 12px; font-weight: 700; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.adm-st-table td { padding: 10px; border-bottom: 1px solid rgba(13,13,13,.06); vertical-align: top; white-space: nowrap; }
+.adm-st-table td.w { white-space: normal; min-width: 180px; max-width: 320px; }
+.adm-st-table tr.dim { opacity: .55; }
+.adm-st-table a { color: inherit; font-weight: 700; }
+.adm-pill { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #ECECEC; font-size: 12px; font-weight: 700; }
+.adm-pill.declined { background: #FDECEC; color: var(--red2); }
+.adm-pill.inprogress { background: #E3F1FF; color: #0B4F8A; }
+.adm-hours { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 4px; height: 120px; align-items: end; padding-bottom: 18px; }
+.adm-hours span { position: relative; height: 100%; display: flex; align-items: flex-end; }
+.adm-hours i { display: block; width: 100%; min-height: 2px; border-radius: 3px 3px 0 0; background: var(--ink); }
+.adm-hours span:hover i { background: var(--red); }
+.adm-hours em { position: absolute; bottom: -18px; inset-inline: 0; text-align: center; color: var(--muted); font-size: 11px; font-style: normal; }
+
+/* ---- products: pick several, then change them together ---- */
+.adm-pick { position: relative; flex: none; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; padding: 6px; margin: -6px; border-radius: 10px; }
+.adm-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.adm-pick.on .adm-cb { background: var(--red); border-color: var(--red); color: #FFFFFF; }
+.adm-pick input:focus-visible ~ .adm-cb { outline: 2px solid var(--red); outline-offset: 2px; }
+.adm-pick-all { align-self: flex-start; margin: 4px -6px 0; font-size: 14px; font-weight: 600; color: var(--ink2); }
+.adm-prow.picked { background: #FFF6F6; box-shadow: -10px 0 0 #FFF6F6, 10px 0 0 #FFF6F6; }
+.adm-bulkbar .adm-btn.primary { background: #FFFFFF; color: var(--ink); }
+.adm-bulk { max-width: 620px; }
+.adm-bulk .adm-pf-body { display: flex; flex-direction: column; gap: 14px; }
+.adm-bulk-seg { display: flex; width: 100%; } .adm-bulk-seg button { flex: 1; }
+.adm-bulk-list summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--ink2); padding: 4px 2px; }
+.adm-bulk-list ul { margin: 8px 0 0; padding-inline-start: 20px; font-size: 14px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; max-height: 200px; overflow: auto; }
+@media (min-width: 900px) { .adm-bulk { max-width: 640px; } }

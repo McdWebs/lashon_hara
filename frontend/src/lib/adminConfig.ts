@@ -60,7 +60,11 @@ export const adminProducts = {
   create: (body: ProductInput) => adminRequest<AdminProduct>("/products", { method: "POST", body: JSON.stringify(body) }),
   update: (id: number, body: ProductInput) => adminRequest<AdminProduct>(`/products/${id}`, { method: "PUT", body: JSON.stringify(body) }),
   remove: (id: number) => adminRequest(`/products/${id}`, { method: "DELETE" }),
+  bulk: (body: BulkProductChange & { ids: number[] }) => adminRequest<{ updated: AdminProduct[]; failed: number[] }>("/products/bulk", { method: "POST", body: JSON.stringify(body) }),
 };
+
+/** One change for many products at once. Fields left out stay as they are. */
+export type BulkProductChange = { addCategories: number[]; removeCategories: number[]; status?: "publish" | "draft"; stockStatus?: "instock" | "outofstock" };
 
 export type ShopOrderItem = { id: number; name: string; image: string; price: number };
 export const adminShopOrder = {

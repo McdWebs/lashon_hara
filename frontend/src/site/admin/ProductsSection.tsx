@@ -4,6 +4,7 @@ import { adminProducts, type AdminProduct, type ProductInput, type ProductList, 
 import { fetchCategories } from "../../lib/catalog";
 import { MAX_PHOTO, uploadProductImage } from "../../lib/media";
 import { decodeHtmlEntities } from "../../lib/html";
+import { BulkEdit } from "./BulkEdit";
 import { CategoryPicker } from "./ShopSection";
 import { ShopOrder } from "./ShopOrder";
 import { Card, ConfirmDialog, ERRORS, I, SectionHead, Switch, errorText, useAdmin } from "./ui";
@@ -343,6 +344,10 @@ export function ProductsSection({ stored, onSaved }: { stored: StoredConfig; onS
   const [view, setView] = useState<"list" | "order">("list");
   const [editing, setEditing] = useState<number | "new" | null>(null);
   const [deleting, setDeleting] = useState<AdminProduct | null>(null);
+  /** Products ticked for a bulk change. Kept across pages and searches, so a group can be gathered from several. */
+  const [picked, setPicked] = useState<Map<number, AdminProduct>>(new Map());
+  const [bulk, setBulk] = useState(false);
+  const toggle = (p: AdminProduct) => setPicked((m) => { const next = new Map(m); if (next.has(p.id)) next.delete(p.id); else next.set(p.id, p); return next; });
 
   useEffect(() => {
     const t = window.setTimeout(() => { setSearch(input.trim()); setPage(1); }, 350);
@@ -368,6 +373,7 @@ export function ProductsSection({ stored, onSaved }: { stored: StoredConfig; onS
 
   async function remove(p: AdminProduct) {
     setDeleting(null);
+    setPicked((m) => { if (!m.has(p.id)) return m; const next = new Map(m); next.delete(p.id); return next; });
     const before = client.getQueriesData<ProductList>({ queryKey: ["admin-products"] });
     editLists((list) => (list.items.some((i) => i.id === p.id) ? { ...list, items: list.items.filter((i) => i.id !== p.id), total: Math.max(0, list.total - 1) } : { ...list, total: Math.max(0, list.total - 1) }));
     try {
@@ -377,6 +383,13 @@ export function ProductsSection({ stored, onSaved }: { stored: StoredConfig; onS
       before.forEach(([key, data]) => client.setQueryData(key, data));
       fail(err);
     }
+  }
+
+  function bulkDone(updated: AdminProduct[]) {
+    setBulk(false);
+    setPicked(new Map());
+    const byId = new Map(updated.map((p) => [p.id, p]));
+    editLists((list) => ({ ...list, items: list.items.map((i) => byId.get(i.id) ?? i) }));
   }
 
   function saved(product: AdminProduct) {
@@ -430,9 +443,23 @@ export function ProductsSection({ stored, onSaved }: { stored: StoredConfig; onS
             ))}
           </ul>
         ) : null}
+        {data && data.items.length > 0 && !waiting ? (() => {
+          const all = data.items.every((p) => picked.has(p.id));
+          return (
+            <label className={`adm-pick adm-pick-all${all ? " on" : ""}`}>
+              <input type="checkbox" checked={all} onChange={() => setPicked((m) => { const next = new Map(m); data.items.forEach((p) => (all ? next.delete(p.id) : next.set(p.id, p))); return next; })} />
+              <span className="adm-cb" aria-hidden="true">{I.check()}</span>
+              <span>בחירת כל המוצרים בעמוד</span>
+            </label>
+          );
+        })() : null}
         <ul className="adm-rows flat adm-plist" hidden={waiting}>
           {data?.items.map((p) => (
-            <li key={p.id} className="adm-prow">
+            <li key={p.id} className={`adm-prow${picked.has(p.id) ? " picked" : ""}`}>
+              <label className={`adm-pick${picked.has(p.id) ? " on" : ""}`}>
+                <input type="checkbox" checked={picked.has(p.id)} onChange={() => toggle(p)} aria-label={`בחירת ${decodeHtmlEntities(p.name)}`} />
+                <span className="adm-cb" aria-hidden="true">{I.check()}</span>
+              </label>
               {p.images[0] ? <img src={p.images[0].src} alt="" loading="lazy" /> : <span className="adm-pnoimg" aria-hidden="true">{I.image()}</span>}
               <div className="adm-pinfo">
                 <button type="button" className="adm-plink" dir="auto" onClick={() => setEditing(p.id)}>{decodeHtmlEntities(p.name)}</button>
@@ -459,7 +486,17 @@ export function ProductsSection({ stored, onSaved }: { stored: StoredConfig; onS
         ) : null}
       </Card>
       ) : null}
+      {view === "list" && picked.size > 0 ? (
+        <div className="adm-save adm-bulkbar" role="region" aria-label="פעולות על המוצרים שנבחרו">
+          <span>{picked.size === 1 ? "מוצר אחד נבחר" : `${picked.size} מוצרים נבחרו`}</span>
+          <div className="adm-save-b">
+            <button type="button" className="adm-btn ghost" onClick={() => setPicked(new Map())}>ניקוי</button>
+            <button type="button" className="adm-btn primary" onClick={() => setBulk(true)}>{I.edit()}<span>עריכה מרובה</span></button>
+          </div>
+        </div>
+      ) : null}
 
+      {bulk ? <BulkEdit products={[...picked.values()]} onClose={() => setBulk(false)} onDone={bulkDone} /> : null}
       {editing !== null ? <ProductForm id={editing} onClose={() => setEditing(null)} onSaved={saved} /> : null}
       {deleting ? (
         <ConfirmDialog

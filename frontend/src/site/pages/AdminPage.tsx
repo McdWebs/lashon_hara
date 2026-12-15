@@ -12,11 +12,13 @@ import { MediaSection } from "../admin/MediaSection";
 import { CategoriesSection } from "../admin/CategoriesSection";
 import { ProductsSection } from "../admin/ProductsSection";
 import { ShopSection } from "../admin/ShopSection";
+import { StatsSection } from "../admin/StatsSection";
 import { StoriesSection } from "../admin/StoriesSection";
 import { AdminContext, Brand, ERRORS, I, errorText, type AdminTools } from "../admin/ui";
 import "../admin.css";
 
 const SECTIONS = [
+  { key: "stats", label: "סטטיסטיקות", page: "/" },
   { key: "media", label: "שגרירים", page: "/activity/ambassadors" },
   { key: "stories", label: "סיפורים", page: "/activity/stories" },
   { key: "lectures", label: "הרצאות", page: "/activity" },
@@ -32,7 +34,7 @@ const SECTIONS = [
 ] as const;
 type SectionKey = (typeof SECTIONS)[number]["key"];
 
-const startSection = (): SectionKey => SECTIONS.find((s) => `#${s.key}` === window.location.hash)?.key ?? "media";
+const startSection = (): SectionKey => SECTIONS.find((s) => `#${s.key}` === window.location.hash)?.key ?? "stats";
 
 type Toast = { id: number; text: string; bad?: boolean };
 
@@ -147,6 +149,7 @@ function Manager({ onLogout }: { onLogout: (notice?: string) => void }) {
         </header>
 
         <main className="adm-main">
+          {section === "stats" ? <StatsSection /> : null}
           {section === "media" ? <MediaSection /> : null}
           {section === "lectures" ? (stored ? <LecturesSection stored={stored} onSaved={() => void reload()} /> : loading) : null}
           {section === "calendar" ? (stored ? <CalendarSection stored={stored} onSaved={() => void reload()} /> : loading) : null}

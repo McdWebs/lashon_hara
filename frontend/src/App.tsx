@@ -1,4 +1,5 @@
 import createCache from "@emotion/cache";
+import { usePageViews } from "./lib/visits";
 import { CacheProvider } from "@emotion/react";
 import { CssBaseline, ThemeProvider } from "@mui/material";
 import { createSyncStoragePersister } from "@tanstack/query-sync-storage-persister";
@@ -108,6 +109,7 @@ function newSitePages() {
 
 function ThemedTree() {
   const { pathname } = useLocation();
+  usePageViews();
   const lang = langFromPath(pathname);
   const direction = lang === "he" ? "rtl" : "ltr";
   const theme = useMemo(() => createAppTheme(direction), [direction]);
