@@ -54,9 +54,10 @@ function adminProduct(p: Raw) {
 }
 export type AdminProduct = ReturnType<typeof adminProduct>;
 
-export async function adminListProducts(query: { search?: string; status?: string; page: number; perPage: number }) {
+export async function adminListProducts(query: { search?: string; status?: string; category?: number; page: number; perPage: number }) {
   const params = new URLSearchParams({ per_page: String(query.perPage), page: String(query.page), status: query.status || "any", orderby: "date", order: "desc" });
   if (query.search) params.set("search", query.search);
+  if (query.category) params.set("category", String(query.category));
   const { data, headers } = await wc(`/products?${params}`);
   return {
     items: (data as unknown as Raw[]).map(adminProduct),

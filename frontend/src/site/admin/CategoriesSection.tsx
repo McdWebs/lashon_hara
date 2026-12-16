@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { adminCategories, type AdminCategory, type StoredConfig } from "../../lib/adminConfig";
+import { adminCategories, adminProducts, type AdminCategory, type StoredConfig } from "../../lib/adminConfig";
 import { decodeHtmlEntities } from "../../lib/html";
 import { DEFAULT_SHOP } from "../../lib/siteConfig";
 import { Dropdown } from "../Dropdown";
@@ -8,6 +8,40 @@ import { Card, ConfirmDialog, I, SectionHead, errorText, useAdmin } from "./ui";
 
 const KEY = ["admin-categories-full"] as const;
 const clean = (c: AdminCategory) => ({ ...c, name: decodeHtmlEntities(c.name) });
+
+const STATUS_LABEL: Record<string, string> = { publish: "באתר", draft: "טיוטה", private: "פרטי", pending: "ממתין" };
+
+/** The products inside one category, shown under its row. */
+function CategoryProducts({ id }: { id: number }) {
+  const list = useQuery({ queryKey: ["admin-category-products", id], queryFn: () => adminProducts.inCategory(id), staleTime: 0 });
+  if (list.isError) return <p className="adm-err" role="alert">{errorText(list.error)}</p>;
+  if (!list.data)
+    return (
+      <ul className="adm-cprods" aria-busy="true" aria-label="טוענים מוצרים">
+        {Array.from({ length: 3 }, (_, i) => (
+          <li key={i} className="adm-cprod" aria-hidden="true"><span className="adm-sk adm-sk-img" /><div className="adm-pinfo"><span className="adm-sk adm-sk-line" style={{ width: "55%" }} /><span className="adm-sk adm-sk-line short" /></div></li>
+        ))}
+      </ul>
+    );
+  if (list.data.length === 0) return <p className="adm-hint adm-cprods">אין מוצרים בקטגוריה הזאת.</p>;
+  return (
+    <ul className="adm-cprods">
+      {list.data.map((p) => (
+        <li key={p.id} className="adm-cprod">
+          {p.images[0] ? <img src={p.images[0].src} alt="" loading="lazy" /> : <span className="adm-pnoimg" aria-hidden="true">{I.image()}</span>}
+          <div className="adm-pinfo">
+            <span dir="auto">{decodeHtmlEntities(p.name)}</span>
+            <small>
+              {p.salePrice ? <><s>₪{p.regularPrice}</s> ₪{p.salePrice}</> : p.regularPrice ? `₪${p.regularPrice}` : "ללא מחיר"}
+              {" · "}{STATUS_LABEL[p.status] ?? p.status}
+              {p.stockStatus === "outofstock" ? " · אזל מהמלאי" : ""}
+            </small>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /** Add or rename a category, and say which one it sits under. */
 function CategoryForm({ category, all, onClose, onSaved }: { category: AdminCategory | "new"; all: AdminCategory[]; onClose: () => void; onSaved: (saved: AdminCategory, isNew: boolean) => void }) {
@@ -77,6 +111,7 @@ export function CategoriesSection({ stored }: { stored: StoredConfig }) {
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<AdminCategory | "new" | null>(null);
   const [deleting, setDeleting] = useState<AdminCategory | null>(null);
+  const [open, setOpen] = useState<number | null>(null);
 
   const list = useQuery({ queryKey: KEY, queryFn: async () => (await adminCategories.list()).items.map(clean), staleTime: 60_000 });
   const all = list.data ?? [];
@@ -157,19 +192,22 @@ export function CategoriesSection({ stored }: { stored: StoredConfig }) {
           {rows.map((c) => {
             const tabsUsing = usedBy(c.id);
             return (
-              <li key={c.id} className={`adm-prow adm-crow${c.depth ? " sub" : ""}`}>
-                <div className="adm-pinfo">
-                  <button type="button" className="adm-plink" dir="auto" onClick={() => setEditing(c)}>{c.name}</button>
+              <li key={c.id} className="adm-citem">
+              <div className={`adm-prow adm-crow${c.depth ? " sub" : ""}`}>
+                <button type="button" className="adm-pinfo adm-ctoggle" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>
+                  <span className="adm-ctitle"><span dir="auto">{c.name}</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></span>
                   <small>
                     {c.count} מוצרים
                     {c.hiddenOnSite ? " · מוסתרת באתר" : ""}
                     {tabsUsing.length ? ` · בלשונית ${tabsUsing.join(", ")}` : ""}
                   </small>
-                </div>
+                </button>
                 <span className="adm-acc-a">
                   <button type="button" className="adm-ib" onClick={() => setEditing(c)} aria-label={`עריכת ${c.name}`}>{I.edit()}</button>
                   <button type="button" className="adm-ib danger" onClick={() => setDeleting(c)} aria-label={`מחיקת ${c.name}`}>{I.trash()}</button>
                 </span>
+              </div>
+              {open === c.id ? <CategoryProducts id={c.id} /> : null}
               </li>
             );
           })}

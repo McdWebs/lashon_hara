@@ -423,6 +423,15 @@
 
 /* ---- categories ---- */
 .adm-catform { width: 100%; max-width: 460px; padding: 22px; display: flex; flex-direction: column; gap: 18px; animation: adm-pop .3s var(--ease) both; }
+.adm-ctoggle { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-align: start; cursor: pointer; min-height: 44px; justify-content: center; }
+.adm-ctitle { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.adm-ctitle svg { flex: none; color: var(--muted); transition: rotate .2s ease; }
+.adm-ctoggle[aria-expanded="true"] .adm-ctitle svg { rotate: 180deg; }
+.adm-cprods { list-style: none; margin: 0 0 12px; padding: 4px 14px; background: var(--soft); border-radius: 12px; }
+p.adm-cprods { padding: 14px; }
+.adm-cprod { display: flex; align-items: center; gap: 12px; padding: 9px 0; }
+.adm-cprod + .adm-cprod { border-top: 1px solid rgba(0,0,0,.06); }
+.adm-cprod img, .adm-cprod .adm-pnoimg, .adm-cprod .adm-sk-img { flex: none; width: 46px; height: 46px; border-radius: 9px; object-fit: cover; background: #fff; }
 .adm-crow.sub { padding-inline-start: 26px; position: relative; }
 .adm-crow.sub::before { content: ""; position: absolute; inset-inline-start: 8px; top: 50%; width: 10px; height: 10px; border-inline-start: 2px solid #CFCFCF; border-bottom: 2px solid #CFCFCF; translate: 0 -75%; border-end-start-radius: 5px; }
 .adm-dd .cdrop { width: 100%; }

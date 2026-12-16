@@ -45,14 +45,14 @@ function fail(res: import("express").Response, err: unknown) {
 
 adminProductsRouter.get("/products", async (req, res) => {
   const q = z
-    .object({ search: z.string().max(100).optional(), status: z.enum(["any", "publish", "draft", "private"]).optional(), page: z.coerce.number().int().min(1).max(500).default(1) })
+    .object({ search: z.string().max(100).optional(), status: z.enum(["any", "publish", "draft", "private"]).optional(), category: z.coerce.number().int().positive().optional(), page: z.coerce.number().int().min(1).max(500).default(1) })
     .safeParse(req.query);
   if (!q.success) {
     res.status(400).json({ error: "invalid_payload" });
     return;
   }
   try {
-    res.json(await adminListProducts({ ...q.data, perPage: 20 }));
+    res.json(await adminListProducts({ ...q.data, perPage: q.data.category ? 100 : 20 }));
   } catch (err) {
     fail(res, err);
   }
