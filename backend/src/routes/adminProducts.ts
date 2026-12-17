@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { adminBulkUpdate, adminCreateCategory, adminCreateProduct, adminDeleteCategory, adminGetProduct, adminListCategories, adminSetVariationImage, adminVariations, adminListProducts, adminTrashProduct, adminUpdateCategory, adminUpdateProduct, WcAdminError } from "../services/wcAdmin.js";
+import { adminBulkUpdate, adminCategoryProducts, forgetAdminProductRows, adminRemoveFromCategory, adminCreateCategory, adminCreateProduct, adminDeleteCategory, adminGetProduct, adminListCategories, adminSetVariationImage, adminVariations, adminListProducts, adminTrashProduct, adminUpdateCategory, adminUpdateProduct, WcAdminError } from "../services/wcAdmin.js";
 import { getOrders } from "../services/productOrder.js";
 import { orderedItems } from "../services/productIndex.js";
 import crypto from "node:crypto";
@@ -12,6 +12,12 @@ import { hiddenImages, hiddenSet, saveHiddenImages } from "../services/hiddenIma
 export const adminProductsRouter = Router();
 adminProductsRouter.use("/products", (_req, res, next) => {
   res.set("Cache-Control", "no-store");
+  next();
+});
+
+// Any change the team makes drops the product list kept for the category view.
+adminProductsRouter.use((req, res, next) => {
+  if (req.method !== "GET") res.on("finish", forgetAdminProductRows);
   next();
 });
 
@@ -45,14 +51,14 @@ function fail(res: import("express").Response, err: unknown) {
 
 adminProductsRouter.get("/products", async (req, res) => {
   const q = z
-    .object({ search: z.string().max(100).optional(), status: z.enum(["any", "publish", "draft", "private"]).optional(), category: z.coerce.number().int().positive().optional(), page: z.coerce.number().int().min(1).max(500).default(1) })
+    .object({ search: z.string().max(100).optional(), status: z.enum(["any", "publish", "draft", "private"]).optional(), page: z.coerce.number().int().min(1).max(500).default(1) })
     .safeParse(req.query);
   if (!q.success) {
     res.status(400).json({ error: "invalid_payload" });
     return;
   }
   try {
-    res.json(await adminListProducts({ ...q.data, perPage: q.data.category ? 100 : 20 }));
+    res.json(await adminListProducts({ ...q.data, perPage: 20 }));
   } catch (err) {
     fail(res, err);
   }
@@ -224,6 +230,37 @@ adminProductsRouter.get("/categories", async (_req, res) => {
   res.set("Cache-Control", "no-store");
   try {
     res.json({ items: await adminListCategories() });
+  } catch (err) {
+    fail(res, err);
+  }
+});
+
+const categoryId = z.coerce.number().int().positive();
+
+adminProductsRouter.get("/categories/:id/products", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const id = categoryId.safeParse(req.params.id);
+  if (!id.success) {
+    res.status(400).json({ error: "invalid_payload" });
+    return;
+  }
+  try {
+    res.json({ items: await adminCategoryProducts(id.data) });
+  } catch (err) {
+    fail(res, err);
+  }
+});
+
+adminProductsRouter.delete("/categories/:id/products/:productId", async (req, res) => {
+  const ids = z.object({ id: categoryId, productId: categoryId }).safeParse(req.params);
+  if (!ids.success) {
+    res.status(400).json({ error: "invalid_payload" });
+    return;
+  }
+  try {
+    await adminRemoveFromCategory(ids.data.id, ids.data.productId);
+    purgeCatalog();
+    res.json({ ok: true });
   } catch (err) {
     fail(res, err);
   }

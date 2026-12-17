@@ -56,16 +56,6 @@ export const adminProducts = {
     if (params.search) q.set("search", params.search);
     return adminRequest<ProductList>(`/products?${q}`);
   },
-  /** Every product in a category, including those in its sub-categories. */
-  inCategory: async (category: number) => {
-    const items: AdminProduct[] = [];
-    for (let page = 1, pages = 1; page <= pages; page += 1) {
-      const res = await adminRequest<ProductList>(`/products?status=any&category=${category}&page=${page}`);
-      items.push(...res.items);
-      pages = res.totalPages;
-    }
-    return items;
-  },
   get: (id: number) => adminRequest<AdminProduct>(`/products/${id}`),
   create: (body: ProductInput) => adminRequest<AdminProduct>("/products", { method: "POST", body: JSON.stringify(body) }),
   update: (id: number, body: ProductInput) => adminRequest<AdminProduct>(`/products/${id}`, { method: "PUT", body: JSON.stringify(body) }),
@@ -88,4 +78,7 @@ export const adminCategories = {
   create: (body: CategoryInput) => adminRequest<AdminCategory>("/categories", { method: "POST", body: JSON.stringify(body) }),
   update: (id: number, body: CategoryInput) => adminRequest<AdminCategory>(`/categories/${id}`, { method: "PUT", body: JSON.stringify(body) }),
   remove: (id: number) => adminRequest(`/categories/${id}`, { method: "DELETE" }),
+  /** Every product in the category, including those in its sub-categories. */
+  products: async (id: number) => (await adminRequest<{ items: AdminProduct[] }>(`/categories/${id}/products`)).items,
+  removeProduct: (id: number, productId: number) => adminRequest(`/categories/${id}/products/${productId}`, { method: "DELETE" }),
 };

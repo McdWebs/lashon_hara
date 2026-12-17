@@ -54,10 +54,9 @@ function adminProduct(p: Raw) {
 }
 export type AdminProduct = ReturnType<typeof adminProduct>;
 
-export async function adminListProducts(query: { search?: string; status?: string; category?: number; page: number; perPage: number }) {
+export async function adminListProducts(query: { search?: string; status?: string; page: number; perPage: number }) {
   const params = new URLSearchParams({ per_page: String(query.perPage), page: String(query.page), status: query.status || "any", orderby: "date", order: "desc" });
   if (query.search) params.set("search", query.search);
-  if (query.category) params.set("category", String(query.category));
   const { data, headers } = await wc(`/products?${params}`);
   return {
     items: (data as unknown as Raw[]).map(adminProduct),
@@ -196,6 +195,76 @@ function adminCategory(c: Raw) {
   };
 }
 export type AdminCategory = ReturnType<typeof adminCategory>;
+
+/**
+ * Which categories each published product is in, sub-categories resolved up to their parents. Read from the full API:
+ * the public one returns some products with no categories at all, and its own category filter follows an outdated tree.
+ */
+export async function categoryMembership() {
+  const parents = new Map((await adminListCategories()).map((c) => [c.id, c.parent]));
+  const membership = new Map<number, Set<number>>();
+  for (let page = 1, pages = 1; page <= pages && page <= 30; page += 1) {
+    const { data, headers } = await wc(`/products?status=publish&per_page=100&page=${page}&_fields=id,categories`);
+    for (const p of data as unknown as Array<{ id: number; categories: Array<{ id: number }> }>) {
+      const ids = new Set<number>();
+      for (const c of p.categories ?? []) for (let id = c.id; id && !ids.has(id); id = parents.get(id) ?? 0) ids.add(id);
+      membership.set(p.id, ids);
+    }
+    pages = Number(headers.get("x-wp-totalpages") ?? 1);
+  }
+  return membership;
+}
+
+/** A category and everything under it, from the tree as it is now (the store's own category filter follows an outdated one). */
+async function categoryBranch(id: number) {
+  const all = await adminListCategories();
+  const branch = new Set([id]);
+  for (let size = 0; size !== branch.size; ) {
+    size = branch.size;
+    for (const c of all) if (branch.has(c.parent)) branch.add(c.id);
+  }
+  return branch;
+}
+
+/* The category view filters the whole product list, so the list is read once (short fields, pages in parallel) and shared by every category opened in the next minute. */
+let productRows: { at: number; value: Promise<Array<ReturnType<typeof adminProduct>>> } | null = null;
+
+export function forgetAdminProductRows() {
+  productRows = null;
+}
+
+function allProductRows() {
+  if (productRows && Date.now() - productRows.at < 60_000) return productRows.value;
+  const load = async (page: number) =>
+    wc(`/products?status=any&per_page=100&page=${page}&orderby=date&order=desc&_fields=id,name,status,type,sku,regular_price,sale_price,stock_status,categories,images,catalog_visibility,permalink`);
+  const value = (async () => {
+    const first = await load(1);
+    const pages = Math.min(30, Number(first.headers.get("x-wp-totalpages") ?? 1));
+    const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => load(i + 2)));
+    return [first, ...rest].flatMap((r) => (r.data as unknown as Raw[]).map(adminProduct));
+  })();
+  const entry = { at: Date.now(), value };
+  productRows = entry;
+  value.catch(() => {
+    if (productRows === entry) productRows = null;
+  });
+  return value;
+}
+
+/** Every product tagged with the category or one of its sub-categories, drafts included. */
+export async function adminCategoryProducts(id: number) {
+  const [branch, rows] = await Promise.all([categoryBranch(id), allProductRows()]);
+  return rows.filter((p) => p.categories.some((c: { id: number }) => branch.has(c.id)));
+}
+
+/** Takes a product out of the category, including out of its sub-categories. Its other categories stay. */
+export async function adminRemoveFromCategory(id: number, productId: number) {
+  const branch = await categoryBranch(id);
+  const product = await adminGetProduct(String(productId));
+  const keep = product.categories.filter((c: { id: number }) => !branch.has(c.id)).map((c: { id: number }) => ({ id: c.id }));
+  if (keep.length === product.categories.length) return;
+  await wc(`/products/${productId}`, { method: "PUT", body: JSON.stringify({ categories: keep }) });
+}
 
 export async function adminListCategories() {
   const all: AdminCategory[] = [];

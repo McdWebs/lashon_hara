@@ -1,10 +1,11 @@
 import { listProducts } from "./woocommerce.js";
+import { categoryMembership } from "./wcAdmin.js";
 
 type Item = Awaited<ReturnType<typeof listProducts>>["items"][number];
 type Page = { items: Item[]; total: number; totalPages: number };
 
 const REFRESH_MS = 5 * 60_000;
-let index: { at: number; items: Item[]; haystacks: string[] } | null = null;
+let index: { at: number; items: Item[]; haystacks: string[]; membership: Map<number, Set<number>> } | null = null;
 let loading: Promise<void> | null = null;
 
 /** Params the in-memory search understands; anything else goes to the live store. */
@@ -15,6 +16,11 @@ const fold = (s: string) => s.toLocaleLowerCase("he").replace(/\s+/g, " ").trim(
 export async function refreshProductIndex() {
   if (loading) return loading;
   loading = (async () => {
+    // Without the full API the list still works, on the categories the public one gives.
+    const membership = await categoryMembership().catch((err) => {
+      console.error("category membership failed", err.message);
+      return index?.membership ?? new Map<number, Set<number>>();
+    });
     const all: Item[] = [];
     for (let page = 1; page <= 20; page += 1) {
       const res = await listProducts(new URLSearchParams({ per_page: "100", page: String(page), orderby: "date", order: "desc" }));
@@ -24,6 +30,7 @@ export async function refreshProductIndex() {
     index = {
       at: Date.now(),
       items: all,
+      membership,
       haystacks: all.map((p) => fold([p.name, ...((p.categories as Array<{ name: string }>) ?? []).map((c) => c.name)].join(" "))),
     };
   })()
@@ -37,6 +44,14 @@ export async function refreshProductIndex() {
 /** Marks the list out of date (searches then go to the live store) but keeps it, so the shop's manual order still has products to work with. */
 export function clearProductIndex() {
   if (index) index.at = 0;
+}
+
+/** True when the product is in one of the categories or in anything under them, as the store itself counts it. */
+function inCategories(p: Item, categories: number[], membership: Map<number, Set<number>>) {
+  if (!categories.length) return true;
+  const known = membership.get(Number(p.id));
+  if (known) return categories.some((id) => known.has(id));
+  return (p.categories as Array<{ id: number }>).some((c) => categories.includes(c.id));
 }
 
 const idsOf = (param: string | null) => (param ?? "").split(",").filter(Boolean).map(Number);
@@ -53,8 +68,9 @@ export function applyOrder<T extends { id: unknown }>(items: T[], order: number[
 export async function orderedItems(categories: number[], order: number[], min?: number, max?: number): Promise<Item[] | null> {
   if (!index) await refreshProductIndex();
   if (!index) return null;
+  const { membership } = index;
   const found = index.items.filter((p) => {
-    if (categories.length && !(p.categories as Array<{ id: number }>).some((c) => categories.includes(c.id))) return false;
+    if (!inCategories(p, categories, membership)) return false;
     const price = Number((p.prices as { price: string }).price);
     return !(min !== undefined && price < min) && !(max !== undefined && price > max);
   });
@@ -91,7 +107,7 @@ export function searchIndex(params: URLSearchParams): Page | null {
 
   let items = index.items.filter((p, i) => {
     if (!words.every((w) => index!.haystacks[i].includes(w))) return false;
-    if (categories.length && !(p.categories as Array<{ id: number }>).some((c) => categories.includes(c.id))) return false;
+    if (!inCategories(p, categories, index!.membership)) return false;
     const price = Number((p.prices as { price: string }).price);
     if (min !== undefined && price < min) return false;
     if (max !== undefined && price > max) return false;

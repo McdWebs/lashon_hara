@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { adminCategories, adminProducts, type AdminCategory, type StoredConfig } from "../../lib/adminConfig";
+import { adminCategories, type AdminCategory, type AdminProduct, type StoredConfig } from "../../lib/adminConfig";
 import { decodeHtmlEntities } from "../../lib/html";
 import { DEFAULT_SHOP } from "../../lib/siteConfig";
 import { Dropdown } from "../Dropdown";
@@ -12,8 +12,27 @@ const clean = (c: AdminCategory) => ({ ...c, name: decodeHtmlEntities(c.name) })
 const STATUS_LABEL: Record<string, string> = { publish: "באתר", draft: "טיוטה", private: "פרטי", pending: "ממתין" };
 
 /** The products inside one category, shown under its row. */
-function CategoryProducts({ id }: { id: number }) {
-  const list = useQuery({ queryKey: ["admin-category-products", id], queryFn: () => adminProducts.inCategory(id), staleTime: 0 });
+function CategoryProducts({ id, name }: { id: number; name: string }) {
+  const { toast, fail } = useAdmin();
+  const client = useQueryClient();
+  const [removing, setRemoving] = useState<AdminProduct | null>(null);
+  const key = ["admin-category-products", id];
+  const list = useQuery({ queryKey: key, queryFn: () => adminCategories.products(id), staleTime: 0 });
+
+  async function remove(p: AdminProduct) {
+    setRemoving(null);
+    await client.cancelQueries({ queryKey: key });
+    client.setQueryData<AdminProduct[]>(key, (items) => items?.filter((x) => x.id !== p.id));
+    try {
+      await adminCategories.removeProduct(id, p.id);
+      toast("המוצר הורד מהקטגוריה");
+      void client.invalidateQueries({ queryKey: KEY });
+      void client.invalidateQueries({ queryKey: ["admin-products"] });
+    } catch (err) {
+      fail(err);
+      void client.invalidateQueries({ queryKey: key });
+    }
+  }
   if (list.isError) return <p className="adm-err" role="alert">{errorText(list.error)}</p>;
   if (!list.data)
     return (
@@ -25,6 +44,7 @@ function CategoryProducts({ id }: { id: number }) {
     );
   if (list.data.length === 0) return <p className="adm-hint adm-cprods">אין מוצרים בקטגוריה הזאת.</p>;
   return (
+    <>
     <ul className="adm-cprods">
       {list.data.map((p) => (
         <li key={p.id} className="adm-cprod">
@@ -37,9 +57,20 @@ function CategoryProducts({ id }: { id: number }) {
               {p.stockStatus === "outofstock" ? " · אזל מהמלאי" : ""}
             </small>
           </div>
+          <button type="button" className="adm-ib danger adm-cprm" onClick={() => setRemoving(p)} aria-label={`הורדת ${decodeHtmlEntities(p.name)} מהקטגוריה`}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 12h12" /></svg></button>
         </li>
       ))}
     </ul>
+    {removing ? (
+      <ConfirmDialog
+        title="להוריד את המוצר מהקטגוריה?"
+        text={`"${decodeHtmlEntities(removing.name)}" יוסר מ"${name}" ומתתי־הקטגוריות שלה. המוצר עצמו לא נמחק.`}
+        confirmLabel="הורדה"
+        onConfirm={() => void remove(removing)}
+        onCancel={() => setRemoving(null)}
+      />
+    ) : null}
+    </>
   );
 }
 
@@ -207,7 +238,7 @@ export function CategoriesSection({ stored }: { stored: StoredConfig }) {
                   <button type="button" className="adm-ib danger" onClick={() => setDeleting(c)} aria-label={`מחיקת ${c.name}`}>{I.trash()}</button>
                 </span>
               </div>
-              {open === c.id ? <CategoryProducts id={c.id} /> : null}
+              {open === c.id ? <CategoryProducts id={c.id} name={c.name} /> : null}
               </li>
             );
           })}
