@@ -79,6 +79,12 @@ export function BulkEdit({ products, onClose, onDone }: { products: AdminProduct
         </header>
 
         <div className="adm-pf-body">
+          <ul className="adm-bulk-faces" aria-label="המוצרים שנבחרו">
+            {products.map((p) => (
+              <li key={p.id} title={decodeHtmlEntities(p.name)}>{p.images[0] ? <img src={p.images[0].src} alt={decodeHtmlEntities(p.name)} /> : <span>{I.image()}</span>}</li>
+            ))}
+          </ul>
+
           <section className="adm-pf-g">
             <h3>קטגוריות</h3>
             <div className="adm-field">
@@ -104,10 +110,6 @@ export function BulkEdit({ products, onClose, onDone }: { products: AdminProduct
             <Segmented label="מלאי" value={stock} onChange={setStock} choices={[{ value: "", label: "ללא שינוי" }, { value: "instock", label: "במלאי" }, { value: "outofstock", label: "אזל" }]} />
           </section>
 
-          <details className="adm-bulk-list">
-            <summary>המוצרים שנבחרו ({products.length})</summary>
-            <ul>{products.map((p) => <li key={p.id} dir="auto">{decodeHtmlEntities(p.name)}</li>)}</ul>
-          </details>
         </div>
 
         <footer className="adm-pf-f">

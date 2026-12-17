@@ -1,9 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { adminConfig, type CalendarTest, type StoredConfig } from "../../lib/adminConfig";
 import { DEFAULT_CALENDAR, type CalendarSettings } from "../../lib/siteConfig";
-import { Dropdown } from "../Dropdown";
-import { DatePicker } from "./DatePicker";
-import { Card, ConfirmDialog, I, SaveBar, SectionHead, Switch, errorText, same, useAdmin } from "./ui";
+import { Card, ConfirmDialog, I, SaveBar, SectionHead, errorText, same, useAdmin } from "./ui";
 
 const DAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
 const DEFAULT: CalendarSettings = { icsUrl: "", closedWeekdays: DEFAULT_CALENDAR.closedWeekdays, monthsAhead: DEFAULT_CALENDAR.monthsAhead, blockedDates: [] };
@@ -12,8 +10,8 @@ const SHORT_DAYS = ["א", "ב", "ג", "ד", "ה", "ו", "ש"];
 const pad = (n: number) => String(n).padStart(2, "0");
 const isoOf = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
 
-/** A month of the booking calendar as visitors will see it: taken, blocked, closed and free days. */
-function Preview({ taken, draft, today }: { taken: string[]; draft: CalendarSettings; today: string }) {
+/** The booking calendar as visitors will see it. Tapping a day blocks it, tapping it again frees it. */
+function Month({ taken, draft, today, onToggle }: { taken: string[]; draft: CalendarSettings; today: string; onToggle: (iso: string) => void }) {
   const [offset, setOffset] = useState(0);
   const takenSet = useMemo(() => new Set(taken), [taken]);
   const base = new Date(`${today}T12:00:00`);
@@ -26,9 +24,10 @@ function Preview({ taken, draft, today }: { taken: string[]; draft: CalendarSett
   const blocked = new Set(draft.blockedDates);
 
   function state(iso: string, weekday: number) {
-    if (iso <= today || iso > last) return "off";
-    if (takenSet.has(iso)) return "taken";
+    if (iso <= today) return "off";
     if (blocked.has(iso)) return "blocked";
+    if (iso > last) return "off later";
+    if (takenSet.has(iso)) return "taken";
     if (draft.closedWeekdays.includes(weekday)) return "closed";
     return "free";
   }
@@ -38,21 +37,25 @@ function Preview({ taken, draft, today }: { taken: string[]; draft: CalendarSett
       <div className="adm-cal-h">
         <button type="button" onClick={() => setOffset((o) => o - 1)} disabled={offset <= 0} aria-label="החודש הקודם">{I.right()}</button>
         <b>{first.toLocaleDateString("he-IL", { month: "long", year: "numeric" })}</b>
-        <button type="button" onClick={() => setOffset((o) => o + 1)} disabled={offset >= draft.monthsAhead} aria-label="החודש הבא">{I.left()}</button>
+        <button type="button" onClick={() => setOffset((o) => o + 1)} disabled={offset >= 12} aria-label="החודש הבא">{I.left()}</button>
       </div>
-      <div className="adm-cal-g" role="grid">
-        {SHORT_DAYS.map((d) => <span key={d} className="adm-cal-w" role="columnheader">{d}</span>)}
+      <div className="adm-cal-g" key={offset}>
+        {SHORT_DAYS.map((d) => <span key={d} className="adm-cal-w">{d}</span>)}
         {cells.map((day, i) => {
           if (day === null) return <span key={`e${i}`} />;
           const iso = isoOf(y, m, day);
           const st = state(iso, (first.getDay() + day - 1) % 7);
-          return <span key={iso} className={`adm-cal-d ${st}`} role="gridcell" title={dayLabel(iso)}>{day}</span>;
+          return (
+            <button key={iso} type="button" className={`adm-cal-d ${st}`} disabled={iso <= today} aria-pressed={blocked.has(iso)} aria-label={dayLabel(iso)} onClick={() => onToggle(iso)}>
+              {day}
+            </button>
+          );
         })}
       </div>
       <ul className="adm-cal-key">
         <li><i className="free" />פנוי</li>
-        <li><i className="taken" />תפוס ביומן</li>
-        <li><i className="blocked" />נחסם ידנית</li>
+        {taken.length ? <li><i className="taken" />תפוס ביומן</li> : null}
+        <li><i className="blocked" />חסמתם</li>
         <li><i className="closed" />יום סגור</li>
       </ul>
     </div>
@@ -70,7 +73,15 @@ export function CalendarSection({ stored, onSaved }: { stored: StoredConfig | nu
   const [testing, setTesting] = useState(false);
   const [test, setTest] = useState<CalendarTest | null>(null);
   const [testError, setTestError] = useState("");
-  const [newDay, setNewDay] = useState("");
+  /** Days the connected calendar already fills, so the month shows them as taken. */
+  const [taken, setTaken] = useState<string[]>([]);
+  const savedUrl = saved.icsUrl;
+  useEffect(() => {
+    if (!savedUrl) return;
+    let live = true;
+    adminConfig.testCalendar(savedUrl).then((t) => { if (live) setTaken(t.days ?? []); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [savedUrl]);
   const [resetting, setResetting] = useState(false);
   const [error, setError] = useState("");
 
@@ -123,10 +134,8 @@ export function CalendarSection({ stored, onSaved }: { stored: StoredConfig | nu
     set({ closedWeekdays: closed ? [...draft.closedWeekdays, index].sort() : draft.closedWeekdays.filter((d) => d !== index) });
   }
 
-  function addDay() {
-    if (!newDay || draft.blockedDates.includes(newDay)) return;
-    set({ blockedDates: [...draft.blockedDates, newDay].sort() });
-    setNewDay("");
+  function toggleDate(iso: string) {
+    setDraft((d) => ({ ...d, blockedDates: d.blockedDates.includes(iso) ? d.blockedDates.filter((x) => x !== iso) : [...d.blockedDates, iso].sort() }));
   }
 
   const upcoming = draft.blockedDates.filter((d) => d >= today);
@@ -136,78 +145,62 @@ export function CalendarSection({ stored, onSaved }: { stored: StoredConfig | nu
     <div className="adm-section">
       <SectionHead
         title="יומן ותאריכים"
-        text="קובעים אילו ימים אפשר להזמין לבית ספר. ימים עם אירוע ביומן מופיעים באתר כתפוסים, ובקשות שהתקבלו מהאתר מופיעות כ״התבקש״."
+        text="נוגעים ביום כדי לחסום אותו, ונוגעים שוב כדי לפתוח."
         onReset={custom ? () => setResetting(true) : undefined}
       />
 
-      <Card
-        title="חיבור יומן"
-        hint={<>הדביקו כאן את הקישור בפורמט iCal (קובץ ‎.ics) של היומן. האתר קורא אותו כל כמה דקות ומסמן את הימים שיש בהם אירוע.</>}
-      >
-        <div className="adm-field">
-          <label htmlFor="adm-ics">קישור ליומן</label>
-          <div className="adm-inline">
-            <input id="adm-ics" className="adm-in" dir="ltr" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" value={draft.icsUrl} onChange={(e) => { set({ icsUrl: e.target.value }); setTest(null); setTestError(""); }} />
-            <button type="button" className="adm-btn ghost" onClick={() => void check()} disabled={testing || !draft.icsUrl.trim()}>{testing ? "בודקים…" : "בדיקת החיבור"}</button>
-          </div>
-        </div>
-        {test ? (
-          <div className="adm-ok" role="status">
-            <b>היומן מחובר.</b> נמצאו {test.events} אירועים, והם תופסים {test.totalDays} ימים. כך ייראה היומן באתר:
-          </div>
-        ) : null}
-        {test ? <Preview taken={test.days} draft={draft} today={today} /> : null}
-        {testError ? <p className="adm-err" role="alert">{testError}</p> : null}
+      <div className="adm-calgrid">
+        <section className="adm-sec adm-calcard">
+          <Month taken={test?.days ?? (draft.icsUrl.trim() === savedUrl ? taken : [])} draft={draft} today={today} onToggle={toggleDate} />
+          {upcoming.length ? (
+            <ul className="adm-chips">
+              {upcoming.map((d) => (
+                <li key={d}>
+                  <span>{dayLabel(d)}</span>
+                  <button type="button" onClick={() => toggleDate(d)} aria-label={`הסרת החסימה: ${dayLabel(d)}`}>{I.close()}</button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {past.length ? <button type="button" className="adm-reset" onClick={() => set({ blockedDates: upcoming })}>ניקוי תאריכים שכבר עברו ({past.length})</button> : null}
+        </section>
 
-        <details className="adm-help">
-          <summary>איפה מוצאים את הקישור?</summary>
-          <div>
-            <p><b>Google Calendar:</b> בדפדפן, לוחצים על שלוש הנקודות ליד היומן ← <i>הגדרות ושיתוף</i> ← <i>שילוב יומן</i> ← מעתיקים את <i>הכתובת הסודית בפורמט iCal</i>.</p>
-            <p><b>Apple Calendar:</b> לוחצים על סמל השיתוף ליד היומן ← <i>יומן ציבורי</i> ← מעתיקים את הקישור. קישור שמתחיל ב‎-webcal מתאים גם הוא.</p>
-            <p>הקישור הסודי של גוגל נותן גישה לקריאת היומן, ולכן אל תשתפו אותו עם אחרים.</p>
-          </div>
-        </details>
-      </Card>
+        <div className="adm-section">
+          <Card title="באילו ימים בשבוע לא מרצים">
+            <div className="adm-week">
+              {DAYS.map((name, i) => (
+                <button key={name} type="button" className={draft.closedWeekdays.includes(i) ? "on" : ""} aria-pressed={draft.closedWeekdays.includes(i)} aria-label={name} title={name} onClick={() => toggleDay(i, !draft.closedWeekdays.includes(i))}>{SHORT_DAYS[i]}</button>
+              ))}
+            </div>
+          </Card>
 
-      <Card title="ימים סגורים בשבוע" hint="בימים האלה אי אפשר להזמין הרצאה.">
-        <div className="adm-sws">
-          {DAYS.map((name, i) => (
-            <Switch key={name} on={draft.closedWeekdays.includes(i)} onChange={(on) => toggleDay(i, on)} label={name} />
-          ))}
-        </div>
-      </Card>
+          <Card title="עד כמה קדימה אפשר להזמין">
+            <div className="adm-step">
+              <button type="button" onClick={() => set({ monthsAhead: draft.monthsAhead - 1 })} disabled={draft.monthsAhead <= 1} aria-label="חודש פחות">−</button>
+              <span aria-live="polite"><b>{draft.monthsAhead}</b>{draft.monthsAhead === 1 ? "חודש" : "חודשים"}</span>
+              <button type="button" onClick={() => set({ monthsAhead: draft.monthsAhead + 1 })} disabled={draft.monthsAhead >= 12} aria-label="חודש נוסף">+</button>
+            </div>
+          </Card>
 
-      <Card title="כמה חודשים קדימה אפשר להזמין">
-        <div className="adm-field narrow">
-          <div className="adm-dd">
-            <Dropdown
-              label="מספר חודשים"
-              text={draft.monthsAhead === 1 ? "חודש אחד" : `${draft.monthsAhead} חודשים`}
-              value={String(draft.monthsAhead)}
-              options={Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: i === 0 ? "חודש אחד" : `${i + 1} חודשים` }))}
-              onChange={(v) => set({ monthsAhead: Number(v) })}
-            />
-          </div>
+          <Card title={savedUrl ? "היומן מחובר" : "חיבור ליומן שלכם"} hint="ימים שיש בהם אירוע ביומן יופיעו באתר כתפוסים.">
+            <div className="adm-field">
+              <label htmlFor="adm-ics">קישור iCal ‎(.ics)</label>
+              <input id="adm-ics" className="adm-in" dir="ltr" placeholder="https://calendar.google.com/…/basic.ics" value={draft.icsUrl} onChange={(e) => { set({ icsUrl: e.target.value }); setTest(null); setTestError(""); }} />
+              <button type="button" className="adm-btn ghost" onClick={() => void check()} disabled={testing || !draft.icsUrl.trim()}>{testing ? "בודקים…" : "בדיקת החיבור"}</button>
+            </div>
+            {test ? <div className="adm-ok" role="status"><span><b>עובד.</b> {test.events} אירועים, {test.totalDays} ימים תפוסים. הם מסומנים בלוח.</span></div> : null}
+            {testError ? <p className="adm-err" role="alert">{testError}</p> : null}
+            <details className="adm-help">
+              <summary>איפה מוצאים את הקישור?</summary>
+              <div>
+                <p><b>Google Calendar:</b> בדפדפן, לוחצים על שלוש הנקודות ליד היומן ← <i>הגדרות ושיתוף</i> ← <i>שילוב יומן</i> ← מעתיקים את <i>הכתובת הסודית בפורמט iCal</i>.</p>
+                <p><b>Apple Calendar:</b> לוחצים על סמל השיתוף ליד היומן ← <i>יומן ציבורי</i> ← מעתיקים את הקישור. קישור שמתחיל ב‎-webcal מתאים גם הוא.</p>
+                <p>הקישור הסודי של גוגל נותן גישה לקריאת היומן, ולכן אל תשתפו אותו עם אחרים.</p>
+              </div>
+            </details>
+          </Card>
         </div>
-      </Card>
-
-      <Card title="חסימת תאריכים ידנית" hint="ימים שאין בהם אירוע ביומן, אבל אי אפשר להזמין בהם: חופשה, חג, יום עמוס.">
-        <div className="adm-inline">
-          <DatePicker value={newDay} onChange={setNewDay} min={today} marked={new Set(draft.blockedDates)} dim={draft.closedWeekdays} ariaLabel="תאריך לחסימה" />
-          <button type="button" className="adm-btn ghost" onClick={addDay} disabled={!newDay}>{I.plus()}<span>חסימה</span></button>
-        </div>
-        {upcoming.length === 0 ? <p className="adm-hint">אין ימים חסומים.</p> : (
-          <ul className="adm-chips">
-            {upcoming.map((d) => (
-              <li key={d}>
-                <span>{dayLabel(d)}</span>
-                <button type="button" onClick={() => set({ blockedDates: draft.blockedDates.filter((x) => x !== d) })} aria-label={`הסרת החסימה: ${dayLabel(d)}`}>{I.close()}</button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {past.length ? <button type="button" className="adm-reset" onClick={() => set({ blockedDates: upcoming })}>ניקוי תאריכים שכבר עברו ({past.length})</button> : null}
-      </Card>
+      </div>
 
       {error ? <p className="adm-err" role="alert">{error}</p> : null}
       <SaveBar dirty={dirty} saving={saving} onSave={() => void save()} onDiscard={() => { setDraft(saved); setTest(null); setError(""); }} />

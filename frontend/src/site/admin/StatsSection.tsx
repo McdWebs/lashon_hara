@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { adminStats, type Count, type LeftOrder, type Stats } from "../../lib/adminStats";
-import { Card, SectionHead, useAdmin } from "./ui";
+import { Card, Ico, SectionHead, useAdmin } from "./ui";
 
 const RANGES = [
   { days: 7, label: "7 ימים" },
@@ -40,33 +40,117 @@ function Kpi({ label, value, hint, tone }: { label: string; value: string; hint?
   );
 }
 
-/** Daily revenue as bars, visitors as a line over them. Plain SVG: nothing to load. */
-function DayChart({ data }: { data: Stats["perDay"] }) {
-  const W = 760;
-  const H = 220;
-  const pad = { l: 8, r: 8, t: 14, b: 26 };
-  const maxRev = Math.max(1, ...data.map((d) => d.revenue));
-  const maxVis = Math.max(1, ...data.map((d) => d.visitors));
-  const step = (W - pad.l - pad.r) / data.length;
-  const bw = Math.max(3, step * 0.62);
-  const y = (v: number, max: number) => pad.t + (H - pad.t - pad.b) * (1 - v / max);
-  const line = data.map((d, i) => `${i ? "L" : "M"}${(pad.l + step * (i + 0.5)).toFixed(1)},${y(d.visitors, maxVis).toFixed(1)}`).join(" ");
-  const every = Math.ceil(data.length / 8);
+type Metric = "revenue" | "orders" | "visitors";
+const METRICS: Array<{ key: Metric; label: string; show: (n: number) => string }> = [
+  { key: "revenue", label: "הכנסות", show: money },
+  { key: "orders", label: "הזמנות", show: (n) => nf.format(n) },
+  { key: "visitors", label: "מבקרים", show: (n) => nf.format(n) },
+];
+
+/** One number per day, one kind at a time. Sliding a finger or the mouse over the bars reads out that day. */
+function Daily({ data }: { data: Stats }) {
+  const [metric, setMetric] = useState<Metric>("revenue");
+  const [at, setAt] = useState<number | null>(null);
+  const days = data.perDay;
+  const options = METRICS.filter((m) => m.key !== "visitors" || days.some((d) => d.visitors));
+  const current = options.find((m) => m.key === metric) ?? options[0];
+  const max = Math.max(1, ...days.map((d) => d[current.key]));
+  const day = at === null ? null : days[at] ?? null;
+  const k = data.kpi;
+  const total = { revenue: k.revenue, orders: k.orders, visitors: k.visitors }[current.key];
+  const note = { revenue: `${nf.format(k.units)} פריטים`, orders: `ממוצע ${money(k.avgOrder)} להזמנה`, visitors: `${nf.format(k.pageViews)} צפיות בעמודים` }[current.key];
+
+  const point = (e: React.PointerEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    setAt(Math.max(0, Math.min(days.length - 1, Math.floor(((e.clientX - box.left) / box.width) * days.length))));
+  };
+  const key = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const by = e.key === "ArrowRight" ? 1 : -1;
+    setAt((i) => Math.max(0, Math.min(days.length - 1, i === null ? days.length - 1 : i + by)));
+  };
+
   return (
-    <div className="adm-chart">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="הכנסות וכניסות לפי יום" preserveAspectRatio="none">
-        {data.map((d, i) => (
-          <g key={d.date}>
-            <rect x={pad.l + step * i + (step - bw) / 2} y={y(d.revenue, maxRev)} width={bw} height={Math.max(0, H - pad.b - y(d.revenue, maxRev))} rx="3" className="st-bar">
-              <title>{`${dayLabel(d.date)}: ${money(d.revenue)}, ${d.orders} הזמנות, ${d.visitors} מבקרים`}</title>
-            </rect>
-            {i % every === 0 ? <text x={pad.l + step * (i + 0.5)} y={H - 8} textAnchor="middle">{dayLabel(d.date)}</text> : null}
-          </g>
+    <section className="adm-rev">
+      <div className="adm-rev-tabs" role="group" aria-label="מה להציג בגרף">
+        {options.map((m) => (
+          <button key={m.key} type="button" className={m.key === current.key ? "on" : ""} aria-pressed={m.key === current.key} onClick={() => setMetric(m.key)}>{m.label}</button>
         ))}
-        {data.some((d) => d.visitors) ? <path d={line} className="st-line" fill="none" vectorEffect="non-scaling-stroke" /> : null}
-      </svg>
-      <p className="adm-chart-k"><i className="k st-bar" /> הכנסות (שולם) <i className="k st-line" /> מבקרים ביום</p>
-    </div>
+      </div>
+      <div className="adm-rev-n" aria-live="polite">
+        <b>{current.show(day ? day[current.key] : total)}</b>
+        <small>{day ? `ביום ${dayLabel(day.date)}` : note}</small>
+      </div>
+      <div
+        className={`adm-bars${day ? " reading" : ""}`}
+        dir="ltr"
+        tabIndex={0}
+        role="slider"
+        aria-label={`${current.label} לפי יום`}
+        aria-valuemin={0}
+        aria-valuemax={Math.max(0, days.length - 1)}
+        aria-valuenow={at ?? days.length - 1}
+        aria-valuetext={day ? `${dayLabel(day.date)}: ${current.show(day[current.key])}` : undefined}
+        style={{ gap: days.length > 45 ? 1 : 3 }}
+        onPointerDown={point}
+        onPointerMove={point}
+        onPointerLeave={(e) => { if (e.pointerType === "mouse") setAt(null); }}
+        onKeyDown={key}
+        onBlur={() => setAt(null)}
+      >
+        {days.map((d, i) => (
+          <span key={d.date} className={i === at ? "on" : ""}>
+            <i style={{ height: `${(d[current.key] / max) * 100}%` }} />
+          </span>
+        ))}
+      </div>
+      {days.length ? (
+        <div className="adm-bars-x" dir="ltr" aria-hidden="true">
+          <span>{dayLabel(days[0].date)}</span>
+          <span>{dayLabel(days[Math.floor(days.length / 2)].date)}</span>
+          <span>{dayLabel(days[days.length - 1].date)}</span>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/** The way to a purchase, step by step: how many got there, how many went on, and the step that loses the most. */
+function Funnel({ steps }: { steps: Stats["funnel"] }) {
+  const first = steps[0]?.count ?? 0;
+  const kept = steps.map((f, i) => (i && steps[i - 1].count ? Math.min(1, f.count / steps[i - 1].count) : null));
+  const rates = kept.filter((r): r is number => r !== null);
+  const worst = rates.length > 1 ? kept.indexOf(Math.min(...rates)) : -1;
+  const last = steps[steps.length - 1];
+  const bought = first && last ? (last.count / first) * 100 : null;
+  return (
+    <>
+      {bought !== null ? (
+        <p className="adm-fun-sum">מתוך כל 100 מבקרים, <b>{bought > 0 && bought < 1 ? "פחות מאחד" : Math.round(bought)}</b> משלמים.</p>
+      ) : null}
+      <ol className="adm-fun">
+        {steps.map((f, i) => {
+          const rate = kept[i];
+          return (
+            <li key={f.key}>
+              {rate !== null ? (
+                <p className={`go${i === worst ? " worst" : ""}`}>
+                  <span><b>{Math.round(rate * 100)}%</b> המשיכו</span>
+                  <span>{nf.format(Math.max(0, steps[i - 1].count - f.count))} עזבו</span>
+                  {i === worst ? <em>זה השלב הכי חלש</em> : null}
+                </p>
+              ) : null}
+              <div className={`step${i === steps.length - 1 ? " end" : ""}`}>
+                <span>{f.label}</span>
+                <b>{nf.format(f.count)}</b>
+                <i aria-hidden="true"><i style={{ width: `${first ? Math.min(100, (f.count / first) * 100) : 0}%` }} /></i>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </>
   );
 }
 
@@ -112,11 +196,11 @@ export function StatsSection() {
 
   const k = data?.kpi;
   const tracked = Boolean(data?.tracking.live && data.tracking.since);
-  const firstFull = data && k && data.funnel[0].count > 0 ? data.funnel[0].count : 0;
+  const firstFull = data && k && (data.funnel[0]?.count ?? 0) > 0 ? data.funnel[0].count : 0;
 
   return (
     <div className="adm-section">
-      <SectionHead title="סטטיסטיקות" text="הזמנות והכנסות מהחנות, ומה שקרה באתר עד שהתשלום הושלם. המספרים מתעדכנים בכל כניסה לכאן." />
+      <SectionHead title="סטטיסטיקות"  />
 
       <div className="adm-tabs" role="tablist" aria-label="טווח זמן">
         {RANGES.map((r) => (
@@ -134,54 +218,34 @@ export function StatsSection() {
             <p className="adm-st-note">ספירת הכניסות התחילה ב-{dayLabel(data.tracking.since!)}. לפני כן יש רק הזמנות והכנסות.</p>
           ) : null}
 
+          <Daily data={data} />
+
           <div className="adm-kpis">
-            <Kpi label="הכנסות" value={money(k.revenue)} hint={`${nf.format(k.units)} פריטים`} />
             <Kpi label="הזמנות ששולמו" value={nf.format(k.orders)} hint={`ממוצע ${money(k.avgOrder)} להזמנה`} />
             <Kpi label="מבקרים" value={firstFull ? nf.format(k.visitors) : "—"} hint={firstFull ? `${nf.format(k.pageViews)} צפיות בעמודים` : "עדיין נאסף"} />
             <Kpi label="מבקרים שקנו" value={k.conversion === null ? "—" : `${k.conversion}%`} hint="הזמנות ששולמו מתוך מבקרים" />
             <Kpi label="עזבו לפני תשלום" value={nf.format(k.lost)} hint={k.lost ? `${money(k.lostValue)} שלא נסגרו` : "אין כרגע"} tone={k.lost ? "bad" : undefined} />
           </div>
 
-          <Card title="לפי יום" hint="עמודות: הכנסות מהזמנות ששולמו. קו: כמה מבקרים היו.">
-            <DayChart data={data.perDay} />
-          </Card>
-
-          <Card title="מהכניסה ועד התשלום" hint="כמה מבקרים הגיעו לכל שלב. כל מבקר נספר פעם אחת ביום.">
-            <ul className="adm-funnel">
-              {data.funnel.map((f, i) => {
-                const first = data.funnel[0].count;
-                const prev = i ? data.funnel[i - 1].count : 0;
-                return (
-                  <li key={f.key}>
-                    <span className="n">{f.label}</span>
-                    <span className="t"><i style={{ width: `${first ? Math.min(100, (f.count / first) * 100) : f.key === "paid" ? 100 : 0}%` }} /></span>
-                    <b>{nf.format(f.count)}</b>
-                    <small>{i && prev ? `${Math.round((f.count / prev) * 100)}% מהשלב הקודם` : ""}</small>
-                  </li>
-                );
-              })}
-            </ul>
+          <Card title="מהכניסה ועד התשלום">
+            <Funnel steps={data.funnel} />
           </Card>
 
           <Card title="עזבו לפני תשלום" hint="הזמנות שנפתחו ולא שולמו: כרטיס שנדחה, או לקוח שעזב. אפשר לחזור אליהם בטלפון.">
             {data.left.length ? (
-              <div className="adm-st-scroll">
-                <table className="adm-st-table">
-                  <thead><tr><th>לקוח</th><th>טלפון</th><th>מה בהזמנה</th><th>סכום</th><th>מצב</th><th>מתי</th></tr></thead>
-                  <tbody>
-                    {data.left.map((o) => (
-                      <tr key={o.id} className={o.status === "inprogress" ? "dim" : ""}>
-                        <td>{o.name || o.email || "—"}</td>
-                        <td dir="ltr">{o.phone ? <a href={`tel:${o.phone}`}>{o.phone}</a> : "—"}</td>
-                        <td className="w">{o.items}</td>
-                        <td>{money(o.total)}</td>
-                        <td><span className={`adm-pill ${o.status}`}>{STATUS[o.status]}</span></td>
-                        <td>{ago(o.ageMin)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ul className="adm-calls">
+                {data.left.map((o) => (
+                  <li key={o.id} className={o.status === "inprogress" ? "dim" : ""}>
+                    <span className="who">
+                      <b>{o.name || o.email || "—"}</b>
+                      <span>{o.items}</span>
+                      <small><span className={`adm-pill ${o.status}`}>{STATUS[o.status]}</span>{ago(o.ageMin)}</small>
+                    </span>
+                    <span className="sum">{money(o.total)}</span>
+                    {o.phone ? <a className="call" href={`tel:${o.phone}`} aria-label={`שיחה אל ${o.name || o.phone}`}><Ico><path d="M6.500 3.500h3l1.500 4-2 1.500a11 11 0 0 0 6 6l1.500-2 4 1.500v3a2 2 0 0 1-2 2A16 16 0 0 1 4.500 5.500a2 2 0 0 1 2-2z" /></Ico><span dir="ltr">{o.phone}</span></a> : null}
+                  </li>
+                ))}
+              </ul>
             ) : (
               <p className="adm-st-empty">אף אחד לא עזב באמצע בטווח הזה.</p>
             )}

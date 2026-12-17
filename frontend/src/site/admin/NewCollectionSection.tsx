@@ -6,7 +6,7 @@ import { decodeHtmlEntities } from "../../lib/html";
 import { DEFAULT_NEW_COLLECTION, DEFAULT_SHOP, type NewCollectionConfig } from "../../lib/siteConfig";
 import { Dropdown } from "../Dropdown";
 import { ProductPicker } from "./ProductPicker";
-import { Card, ConfirmDialog, I, SaveBar, SectionHead, errorText, moveItem, same, useAdmin } from "./ui";
+import { ConfirmDialog, I, SaveBar, SectionHead, errorText, moveItem, same, useAdmin } from "./ui";
 
 const MAX = 8;
 
@@ -67,59 +67,50 @@ export function NewCollectionSection({ stored, onSaved }: { stored: StoredConfig
 
   return (
     <div className="adm-section">
-      <SectionHead title="הקולקציה החדשה" text="הבלוק שמופיע בעמוד הבית עם המוצרים החדשים: אפשר לשנות את הכותרת ולבחור אילו מוצרים יוצגו בו." onReset={custom ? () => setResetting(true) : undefined} resetText="חזרה להגדרה המקורית" />
+      <SectionHead title="הקולקציה החדשה" text="כך זה בעמוד הבית. נוגעים בכותרת כדי לשנות אותה, ובפלוס כדי לבחור מוצרים." onReset={custom ? () => setResetting(true) : undefined} resetText="חזרה להגדרה המקורית" />
 
-      <Card title="הכותרת">
-        <div className="adm-field">
-          <label htmlFor="nc-he">בעברית</label>
-          <input id="nc-he" className="adm-in" value={draft.he} maxLength={60} onChange={(e) => setDraft({ ...draft, he: e.target.value })} />
-        </div>
-        <div className="adm-field">
-          <label htmlFor="nc-en">באנגלית</label>
-          <input id="nc-en" className="adm-in" dir="ltr" value={draft.en} maxLength={60} onChange={(e) => setDraft({ ...draft, en: e.target.value })} />
-        </div>
-      </Card>
-
-      <Card title="אילו מוצרים מוצגים" hint="עד שמונה מוצרים. אפשר לבחור אותם בעצמכם, או להשאיר את זה אוטומטי לפי קטגוריה.">
-        <div className="adm-field">
-          <label>מוצרים שנבחרו</label>
-          {ids.length ? (
-            <ol className="adm-rows flat adm-plist">
-              {ids.map((id, i) => {
-                const m = info(id);
-                return (
-                  <li key={id} className="adm-prow">
-                    {m.img ? <img src={m.img} alt="" loading="lazy" /> : <span className="adm-pnoimg" aria-hidden="true">{I.image()}</span>}
-                    <div className="adm-pinfo"><span className="adm-pname" dir="auto">{decodeHtmlEntities(m.name)}</span></div>
-                    <span className="adm-acc-a">
-                      <button type="button" className="adm-ib" disabled={i === 0} onClick={() => setDraft((d) => ({ ...d, products: moveItem(ids, i, -1) }))} aria-label="להקדים">{I.up()}</button>
-                      <button type="button" className="adm-ib" disabled={i === ids.length - 1} onClick={() => setDraft((d) => ({ ...d, products: moveItem(ids, i, 1) }))} aria-label="לאחר">{I.down()}</button>
-                      <button type="button" className="adm-ib danger" onClick={() => setDraft((d) => ({ ...d, products: ids.filter((x) => x !== id) }))} aria-label="הסרה">{I.close()}</button>
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-          ) : <p className="adm-hint">לא נבחרו מוצרים, אז מוצגים אוטומטית לפי הקטגוריה למטה.</p>}
-          <button type="button" className="adm-btn ghost add" onClick={() => setPicking(true)}>{I.plus()}<span>{ids.length ? "עריכת הבחירה" : "בחירת מוצרים"}</span></button>
-        </div>
-
-        <div className="adm-field">
-          <label>אוטומטי: לפי קטגוריה</label>
-          <div className="adm-dd">
-            <Dropdown
-              label="אוטומטי: לפי קטגוריה"
-              text={sourceOptions.find((o) => o.value === draft.source)?.label ?? sourceOptions[0].label}
-              value={draft.source}
-              options={sourceOptions}
-              disabled={ids.length > 0}
-              onChange={(v) => setDraft({ ...draft, source: v })}
-            />
+      <section className="adm-home">
+        <input id="nc-he" className="adm-home-t" value={draft.he} maxLength={60} placeholder="הכותרת" aria-label="הכותרת בעברית" onChange={(e) => setDraft({ ...draft, he: e.target.value })} />
+        <input id="nc-en" className="adm-home-en" dir="ltr" value={draft.en} maxLength={60} placeholder="Title in English" aria-label="הכותרת באנגלית" onChange={(e) => setDraft({ ...draft, en: e.target.value })} />
+        <ol className="adm-slots">
+          {ids.map((id, i) => {
+            const m = info(id);
+            return (
+              <li key={id} className="full">
+                {m.img ? <img src={m.img} alt="" loading="lazy" /> : <span className="ph" aria-hidden="true">{I.image()}</span>}
+                <b dir="auto">{decodeHtmlEntities(m.name)}</b>
+                <span className="acts">
+                  <button type="button" className="adm-ib" disabled={i === 0} onClick={() => setDraft((d) => ({ ...d, products: moveItem(ids, i, -1) }))} aria-label="להקדים">{I.right()}</button>
+                  <button type="button" className="adm-ib" disabled={i === ids.length - 1} onClick={() => setDraft((d) => ({ ...d, products: moveItem(ids, i, 1) }))} aria-label="לאחר">{I.left()}</button>
+                  <button type="button" className="adm-ib danger" onClick={() => setDraft((d) => ({ ...d, products: ids.filter((x) => x !== id) }))} aria-label="הסרה">{I.close()}</button>
+                </span>
+              </li>
+            );
+          })}
+          {Array.from({ length: MAX - ids.length }, (_, i) => (
+            <li key={`empty${i}`} className="empty">
+              <button type="button" onClick={() => setPicking(true)} aria-label="בחירת מוצר">{I.plus()}</button>
+            </li>
+          ))}
+        </ol>
+        {ids.length ? (
+          <p className="adm-hint">המוצרים שבחרתם. כדי שהאתר יבחר לבד, מסירים את כולם.</p>
+        ) : (
+          <div className="adm-field">
+            <label>כל עוד לא בחרתם, האתר מציג</label>
+            <div className="adm-dd">
+              <Dropdown
+                label="מה מוצג אוטומטית"
+                text={sourceOptions.find((o) => o.value === draft.source)?.label ?? sourceOptions[0].label}
+                value={draft.source}
+                options={sourceOptions}
+                onChange={(v) => setDraft({ ...draft, source: v })}
+              />
+            </div>
           </div>
-          {ids.length ? <small>כשנבחרו מוצרים, הקטגוריה לא בשימוש. הסירו את כולם כדי לחזור למצב אוטומטי.</small> : <small>שמונה המוצרים החדשים ביותר, מהחדש לישן.</small>}
-        </div>
+        )}
         {error ? <p className="adm-err" role="alert">{error}</p> : null}
-      </Card>
+      </section>
 
       <SaveBar dirty={dirty && valid} saving={saving} onSave={() => void save()} onDiscard={() => { setDraft(saved); setError(""); }} />
       {picking ? (

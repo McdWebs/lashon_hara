@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { adminStories, type AdminStory } from "../../lib/stories";
-import { Card, ConfirmDialog, SectionHead, Switch, useAdmin } from "./ui";
+import { ConfirmDialog, I, SectionHead, Switch, useAdmin } from "./ui";
 
 const dateText = (iso: string) => new Date(iso).toLocaleDateString("he-IL", { day: "numeric", month: "long", year: "numeric" });
 
@@ -49,36 +49,39 @@ export function StoriesSection() {
 
   return (
     <div className="adm-section">
-      <SectionHead title="סיפורים" text="כל הסיפורים ששלחו מעמוד ההצטרפות. בוחרים אילו להציג בעמוד הסיפורים באתר. את העמוד עצמו מפעילים בלשונית ״חסמים״." />
+      <SectionHead title="סיפורים" text="מה ששלחו לכם. אתם בוחרים מה מוצג. את העמוד עצמו פותחים ב״חסמים״." />
 
-      <Card title={`הסיפורים שהתקבלו${items ? ` (${items.length})` : ""}`} hint={items ? `מוצגים באתר: ${shownCount}` : undefined}>
-        <div className="adm-seg" role="group" aria-label="סינון">
-          {([["all", "הכול"], ["shown", "מוצגים"], ["hidden", "לא מוצגים"]] as const).map(([key, label]) => (
-            <button key={key} type="button" className={`adm-nav-i${filter === key ? " on" : ""}`} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>
-          ))}
-        </div>
-        {items === null ? <p className="adm-loading">טוענים…</p> : null}
-        {items && visible.length === 0 ? <p className="adm-loading">{items.length === 0 ? "עדיין לא התקבלו סיפורים." : "אין סיפורים בסינון הזה."}</p> : null}
-        <ul className="adm-rows">
-          {visible.map((s) => (
-            <li key={s.id} className="adm-row-i adm-story">
-              <div className="adm-row">
-                <strong>{s.name || "ללא שם"}{s.hideName ? " (ביקש/ה לא להציג את השם)" : ""}</strong>
-                <span className="adm-story-d">{dateText(s.date)}</span>
-              </div>
-              <p className="adm-story-t">{s.story}</p>
-              {s.attachmentName ? <p className="adm-story-d">צורף קובץ: {s.attachmentName} (הקובץ עצמו לא נשמר באתר)</p> : null}
-              <div className="adm-row">
-                <Switch on={s.shown} onChange={(on) => void setShown(s, on)} label="להציג באתר" />
-                <span className="adm-row">
-                  <span className={`adm-state${s.consent ? " on" : ""}`}>{s.consent ? "אישרו פרסום" : "לא אישרו פרסום"}</span>
-                  <button type="button" className="adm-btn" onClick={() => setDeleting(s)}>מחיקה</button>
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      <div className="adm-seg" role="group" aria-label="סינון">
+        {([["all", "הכול"], ["shown", "באתר"], ["hidden", "לא באתר"]] as const).map(([key, label]) => (
+          <button key={key} type="button" className={filter === key ? "on" : ""} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+            {label}{key === "shown" && items ? ` · ${shownCount}` : ""}
+          </button>
+        ))}
+      </div>
+      {items === null ? <p className="adm-loading">טוענים…</p> : null}
+      {items && visible.length === 0 ? <p className="adm-loading">{items.length === 0 ? "עדיין לא התקבלו סיפורים." : "אין סיפורים בסינון הזה."}</p> : null}
+      <ul className="adm-msgs">
+        {visible.map((s) => (
+          <li key={s.id} className={s.shown ? "shown" : ""}>
+            <header>
+              <span className="av" aria-hidden="true">{(s.name || "?").trim().charAt(0)}</span>
+              <span className="who">
+                <b>{s.name || "ללא שם"}</b>
+                <small>{dateText(s.date)}{s.hideName ? " · ביקשו לא להציג את השם" : ""}</small>
+              </span>
+            </header>
+            <div className="bubble">
+              <p>{s.story}</p>
+              {s.attachmentName ? <small>צורף קובץ: {s.attachmentName} (הקובץ עצמו לא נשמר באתר)</small> : null}
+            </div>
+            {!s.consent ? <p className="warn">לא אישרו פרסום</p> : null}
+            <footer>
+              <Switch on={s.shown} onChange={(on) => void setShown(s, on)} label={s.shown ? "מוצג באתר" : "להציג באתר"} />
+              <button type="button" className="adm-ib danger" onClick={() => setDeleting(s)} aria-label="מחיקת הסיפור">{I.trash()}</button>
+            </footer>
+          </li>
+        ))}
+      </ul>
 
       {deleting ? <ConfirmDialog title="למחוק את הסיפור?" text="הסיפור יימחק לצמיתות ולא ניתן יהיה לשחזר אותו." onConfirm={() => void remove(deleting)} onCancel={() => setDeleting(null)} /> : null}
     </div>

@@ -130,6 +130,10 @@ export function ShopSection({ stored, onSaved }: { stored: StoredConfig | null; 
     }
   }
 
+  /** The tab whose details are open. A tab that was just added has no name yet, and opens by itself. */
+  const [openTab, setOpenTab] = useState<string | null>(null);
+  /** The price range being edited. */
+  const [openPrice, setOpenPrice] = useState<number | null>(null);
   const pickingFor = draft.collections.find((c) => c.key === picking);
 
   return (
@@ -141,14 +145,27 @@ export function ShopSection({ stored, onSaved }: { stored: StoredConfig | null; 
       />
 
       <Card title="לשוניות" hint="כל לשונית מציגה מוצרים מקטגוריות אחת או יותר בחנות. לשונית שאינה מוצגת בשורה עדיין נפתחת מקישור, למשל מאריחי עמוד הבית.">
+        <div className="adm-mock" aria-hidden="true">
+          {draft.collections.filter((c) => !c.hidden).map((c, i) => (
+            <span key={c.key} className={i === 0 ? "on" : ""}>{c.he || "…"}</span>
+          ))}
+        </div>
         <ol className="adm-rows">
           {draft.collections.map((c, i) => {
             const isAll = c.key === "all";
             const linked = LINKED_FROM_HOME.has(c.key);
+            const open = openTab === c.key || !c.he.trim();
             return (
-              <li key={c.key} className="adm-row-i">
+              <li key={c.key} className={`adm-row-i adm-coll${open ? " open" : ""}${c.hidden ? " off" : ""}`}>
+                <button type="button" className="adm-coll-h" aria-expanded={open} onClick={() => setOpenTab(open ? null : c.key)}>
+                  <span className="adm-coll-t">
+                    <b>{c.he || "לשונית חדשה"}</b>
+                    <small>{isAll ? "כל המוצרים" : c.hidden ? "לא מוצגת בשורה" : c.categories.length === 1 ? "קטגוריה אחת" : c.categories.length ? `${c.categories.length} קטגוריות` : "לא נבחרו קטגוריות"}</small>
+                  </span>
+                  <span className="adm-coll-c">{I.chevron()}</span>
+                </button>
+                {open ? <div className="adm-coll-b">
                 <div className="adm-row-top">
-                  <span className="adm-no2">{i + 1}</span>
                   <div className="adm-pair">
                     <div className="adm-field">
                       <label htmlFor={`he-${c.key}`}>שם בעברית</label>
@@ -186,6 +203,7 @@ export function ShopSection({ stored, onSaved }: { stored: StoredConfig | null; 
                     </>
                   )}
                 </div>
+                </div> : null}
               </li>
             );
           })}
@@ -197,46 +215,61 @@ export function ShopSection({ stored, onSaved }: { stored: StoredConfig | null; 
         >{I.plus()}<span>הוספת לשונית</span></button>
       </Card>
 
-      <Card title="אפשרויות מיון" hint="מה אפשר לבחור ברשימת המיון. ברירת המחדל תמיד ראשונה.">
-        <ul className="adm-rows flat">
-          {sortOrder.map((key) => {
-            const s = SORT_CATALOG.find((x) => x.key === key)!;
-            const shown = draft.sorts.includes(key);
-            const i = draft.sorts.indexOf(key);
+      <Card title="מיון" hint="ככה נראה התפריט ללקוחות. הראשון הוא ברירת המחדל.">
+        <ul className="adm-menu">
+          {draft.sorts.map((key, i) => {
+            const s = SORT_CATALOG.find((x) => x.key === key);
+            if (!s) return null;
             return (
-              <li key={key} className="adm-sortrow">
-                <Switch on={shown} onChange={(on) => toggleSort(key, on)} label={s.he} />
-                <small dir="ltr">{s.en}</small>
-                {key === "" ? <small className="adm-hint">תמיד מוצגת</small> : (
-                  <span className="adm-acc-a">
-                    <button type="button" className="adm-ib" disabled={!shown || i <= 1} onClick={() => moveSort(key, -1)} aria-label="להקדים">{I.up()}</button>
-                    <button type="button" className="adm-ib" disabled={!shown || i === draft.sorts.length - 1} onClick={() => moveSort(key, 1)} aria-label="לאחר">{I.down()}</button>
+              <li key={key || "default"}>
+                <span className="n"><b>{s.he}</b><small dir="ltr">{s.en}</small></span>
+                {key === "" ? <span className="def">ברירת מחדל</span> : (
+                  <span className="acts">
+                    <button type="button" disabled={i <= 1} onClick={() => moveSort(key, -1)} aria-label={`להקדים: ${s.he}`}>{I.up()}</button>
+                    <button type="button" disabled={i === draft.sorts.length - 1} onClick={() => moveSort(key, 1)} aria-label={`לאחר: ${s.he}`}>{I.down()}</button>
+                    <button type="button" onClick={() => toggleSort(key, false)} aria-label={`הסרה מהתפריט: ${s.he}`}>{I.close()}</button>
                   </span>
                 )}
               </li>
             );
           })}
         </ul>
+        {sortOrder.length > draft.sorts.length ? (
+          <div className="adm-adds">
+            {sortOrder.filter((key) => !draft.sorts.includes(key)).map((key) => (
+              <button key={key} type="button" onClick={() => toggleSort(key, true)}>{I.plus()}<span>{SORT_CATALOG.find((x) => x.key === key)?.he}</span></button>
+            ))}
+          </div>
+        ) : null}
       </Card>
 
-      <Card title="טווחי מחיר" hint="הטווחים ברשימת סינון המחיר, בשקלים. משאירים ריק בצד אחד כדי לקבל ״עד״ או ״מעל״.">
-        <ul className="adm-rows flat">
+      <Card title="סינון לפי מחיר" hint="הטווחים שלקוחות יכולים לבחור. נוגעים בטווח כדי לשנות אותו.">
+        <div className="adm-ranges">
           {draft.prices.map((p, i) => (
-            <li key={i} className="adm-pricerow">
-              <div className="adm-field narrow">
-                <label htmlFor={`pmin-${i}`}>מ-₪</label>
-                <input id={`pmin-${i}`} className="adm-in" inputMode="numeric" dir="ltr" value={p.min ?? ""} placeholder="ללא" onChange={(e) => setPrice(i, { min: numberOrUndefined(e.target.value) })} />
-              </div>
-              <div className="adm-field narrow">
-                <label htmlFor={`pmax-${i}`}>עד-₪</label>
-                <input id={`pmax-${i}`} className="adm-in" inputMode="numeric" dir="ltr" value={p.max ?? ""} placeholder="ללא" onChange={(e) => setPrice(i, { max: numberOrUndefined(e.target.value) })} />
-              </div>
-              <span className="adm-preview-s" aria-live="polite">{p.min === undefined && p.max === undefined ? "—" : priceLabel(p, "he")}</span>
-              <button type="button" className="adm-ib danger" onClick={() => setDraft((d) => ({ ...d, prices: d.prices.filter((_, j) => j !== i) }))} aria-label="מחיקת הטווח">{I.trash()}</button>
-            </li>
+            <button key={i} type="button" className={openPrice === i ? "on" : ""} aria-expanded={openPrice === i} onClick={() => setOpenPrice(openPrice === i ? null : i)}>
+              {p.min === undefined && p.max === undefined ? "טווח חדש" : priceLabel(p, "he")}
+            </button>
           ))}
-        </ul>
-        <button type="button" className="adm-btn ghost add" onClick={() => setDraft((d) => ({ ...d, prices: [...d.prices, {}] }))} disabled={draft.prices.length >= 8}>{I.plus()}<span>הוספת טווח</span></button>
+          {draft.prices.length < 8 ? (
+            <button type="button" className="add" onClick={() => { setOpenPrice(draft.prices.length); setDraft((d) => ({ ...d, prices: [...d.prices, {}] })); }} aria-label="הוספת טווח">{I.plus()}</button>
+          ) : null}
+        </div>
+        {openPrice !== null && draft.prices[openPrice] ? (
+          <div className="adm-range" key={openPrice}>
+            <label>
+              <span>מ־</span>
+              <span className="v"><i>₪</i><input inputMode="numeric" dir="ltr" value={draft.prices[openPrice].min ?? ""} placeholder="ללא" onChange={(e) => setPrice(openPrice, { min: numberOrUndefined(e.target.value) })} /></span>
+            </label>
+            <label>
+              <span>עד</span>
+              <span className="v"><i>₪</i><input inputMode="numeric" dir="ltr" value={draft.prices[openPrice].max ?? ""} placeholder="ללא" onChange={(e) => setPrice(openPrice, { max: numberOrUndefined(e.target.value) })} /></span>
+            </label>
+            <div className="f">
+              <button type="button" className="adm-btn ghost" onClick={() => { setDraft((d) => ({ ...d, prices: d.prices.filter((_, j) => j !== openPrice) })); setOpenPrice(null); }}>{I.trash()}<span>מחיקת הטווח</span></button>
+              <button type="button" className="adm-btn ghost" onClick={() => setOpenPrice(null)}>סיום</button>
+            </div>
+          </div>
+        ) : null}
       </Card>
 
       {error ? <p className="adm-err" role="alert">{error}</p> : null}

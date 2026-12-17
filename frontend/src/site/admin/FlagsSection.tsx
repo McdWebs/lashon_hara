@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { adminConfig, type StoredConfig } from "../../lib/adminConfig";
 import { DEFAULT_FLAGS, type Flags } from "../../lib/siteConfig";
-import { Card, ConfirmDialog, SaveBar, SectionHead, Switch, errorText, same, useAdmin } from "./ui";
+import { ConfirmDialog, I, SaveBar, SectionHead, Switch, errorText, same, useAdmin } from "./ui";
 
 /** Every switch the team can flip. To add one: a key in `Flags` and a default in `DEFAULT_FLAGS`, then a line here. */
 const FLAGS: Array<{ key: keyof Flags; title: string; text: string }> = [
@@ -79,21 +79,21 @@ export function FlagsSection({ stored, onSaved }: { stored: StoredConfig | null;
     <div className="adm-section">
       <SectionHead
         title="חסמים"
-        text="מפעילים ומכבים תכונות של האתר בלי לפרסם גרסה חדשה. שינוי מגיע לאתר בתוך כדקה."
+        text="מה פתוח באתר ומה סגור. שינוי מגיע לאתר בתוך כדקה."
         onReset={custom ? () => setResetting(true) : undefined}
       />
 
-      <Card title="תכונות">
-        <ul className="adm-flags">
-          {FLAGS.map((flag) => (
-            <li key={flag.key}>
-              <Switch on={draft[flag.key]} onChange={(on) => setDraft((d) => ({ ...d, [flag.key]: on }))} label={flag.title} />
+      <ul className="adm-flags">
+        {FLAGS.map((flag) => (
+          <li key={flag.key} className={draft[flag.key] ? "on" : ""}>
+            <Switch on={draft[flag.key]} onChange={(on) => setDraft((d) => ({ ...d, [flag.key]: on }))} label={flag.title} />
+            <details>
+              <summary>מה זה עושה?{I.chevron()}</summary>
               <p>{flag.text}</p>
-              <span className={`adm-state${draft[flag.key] ? " on" : ""}`}>{draft[flag.key] ? "פועל" : "כבוי"}</span>
-            </li>
-          ))}
-        </ul>
-      </Card>
+            </details>
+          </li>
+        ))}
+      </ul>
 
       {error ? <p className="adm-err" role="alert">{error}</p> : null}
       <SaveBar dirty={dirty} saving={saving} onSave={() => void save()} onDiscard={() => { setDraft(saved); setError(""); }} />

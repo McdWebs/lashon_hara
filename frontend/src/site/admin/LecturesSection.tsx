@@ -27,22 +27,21 @@ function ProgramFields({ value, onChange, lang }: { value: Program; onChange: (n
   const list = (key: "body" | "notes", index: number, text: string) => set({ [key]: value[key].map((t, i) => (i === index ? text : t)) });
 
   return (
-    <div className="adm-fields" dir={dir} lang={lang}>
+    <div className="adm-fields adm-lec" dir={dir} lang={lang}>
       <div className="adm-field">
         <label>כותרת{rtl ? "" : " (באנגלית)"}</label>
-        <textarea rows={2} value={value.title} onChange={(e) => set({ title: e.target.value })} placeholder={rtl ? "למשל: הרצאה של דוד הלפרין" : "Title"} />
-        <small>שורה חדשה בכותרת תופיע כשורה חדשה באתר.</small>
+        <textarea className="h" rows={1} value={value.title} onChange={(e) => set({ title: e.target.value })} placeholder={rtl ? "שם ההרצאה" : "Title"} aria-label="כותרת" />
       </div>
       <div className="adm-field">
         <label>משפט פתיחה (לא חובה)</label>
-        <textarea rows={2} value={value.lead} onChange={(e) => set({ lead: e.target.value })} />
+        <textarea className="lead" rows={1} value={value.lead} onChange={(e) => set({ lead: e.target.value })} placeholder={rtl ? "משפט פתיחה (לא חובה)" : "Opening line (optional)"} aria-label="משפט פתיחה" />
       </div>
 
       <div className="adm-field">
         <label>פסקאות ההרצאה</label>
         {value.body.map((text, i) => (
           <div className="adm-li" key={i}>
-            <textarea rows={4} value={text} onChange={(e) => list("body", i, e.target.value)} aria-label={`פסקה ${i + 1}`} />
+            <textarea rows={2} placeholder={rtl ? "כתבו כאן פסקה…" : "Write a paragraph…"} value={text} onChange={(e) => list("body", i, e.target.value)} aria-label={`פסקה ${i + 1}`} />
             <button type="button" className="adm-ib" onClick={() => set({ body: value.body.filter((_, j) => j !== i) })} aria-label={`מחיקת פסקה ${i + 1}`}>{I.trash()}</button>
           </div>
         ))}
@@ -52,8 +51,8 @@ function ProgramFields({ value, onChange, lang }: { value: Program; onChange: (n
       <div className="adm-field">
         <label>נקודות בתחתית הכרטיס</label>
         {value.notes.map((text, i) => (
-          <div className="adm-li" key={i}>
-            <textarea rows={2} value={text} onChange={(e) => list("notes", i, e.target.value)} aria-label={`נקודה ${i + 1}`} />
+          <div className="adm-li note" key={i}>
+            <textarea rows={1} placeholder={rtl ? "נקודה…" : "Point…"} value={text} onChange={(e) => list("notes", i, e.target.value)} aria-label={`נקודה ${i + 1}`} />
             <button type="button" className="adm-ib" onClick={() => set({ notes: value.notes.filter((_, j) => j !== i) })} aria-label={`מחיקת נקודה ${i + 1}`}>{I.trash()}</button>
           </div>
         ))}
@@ -146,7 +145,10 @@ export function LecturesSection({ stored, onSaved }: { stored: StoredConfig | nu
               <div className="adm-acc-h">
                 <button type="button" className="adm-acc-t" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : lec.id)}>
                   <span className="adm-no2">{i + 1}</span>
-                  <span className="adm-acc-n" dir="auto">{title}</span>
+                  <span className="adm-acc-n" dir="auto">
+                    <b>{title}</b>
+                    {lec.he.lead || lec.he.body[0] ? <small>{lec.he.lead || lec.he.body[0]}</small> : null}
+                  </span>
                   <span className="adm-acc-c">{I.chevron()}</span>
                 </button>
                 <span className="adm-acc-a">

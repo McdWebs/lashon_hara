@@ -63,6 +63,8 @@ function ProductForm({ id, onClose, onSaved }: { id: number | "new"; onClose: ()
   const fileInput = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  /** The photo whose actions are showing. */
+  const [sel, setSel] = useState(0);
   /** The product's options (colors, sizes), and which photo each one shows: option id to the photo's key. */
   const [variations, setVariations] = useState<NonNullable<AdminProduct["variations"]>>([]);
   const [links, setLinks] = useState<Record<number, string>>({});
@@ -170,164 +172,122 @@ function ProductForm({ id, onClose, onSaved }: { id: number | "new"; onClose: ()
           <button type="button" className="adm-ib" onClick={onClose} aria-label="סגירה">{I.close()}</button>
         </header>
 
-        <div className="adm-pf-body">
-          <div className="adm-pf-cols">
-          <div className="adm-pf-col">
-          <section className="adm-pf-g">
-            <div className="adm-field">
-              <label htmlFor="p-name">שם המוצר</label>
-              <input id="p-name" className="adm-in" value={draft.name} maxLength={200} autoFocus={id === "new"} placeholder="למשל: צמיד סיליקון" onChange={(e) => set({ name: e.target.value })} />
-            </div>
-            <div className="adm-field">
-              <label>קטגוריות</label>
-              <div className="adm-cats">
-                {draft.categories.map((cid) => (
-                  <span key={cid} className="adm-tagc adm-tagc-x" dir="auto">
-                    {decodeHtmlEntities(names.get(cid) ?? `קטגוריה ${cid}`)}
-                    <button type="button" onClick={() => set({ categories: draft.categories.filter((x) => x !== cid) })} aria-label="הסרת הקטגוריה">{I.close()}</button>
-                  </span>
-                ))}
-                <button type="button" className="adm-btn ghost small" onClick={() => setPicking(true)}>{I.plus()}<span>{draft.categories.length ? "עוד קטגוריות" : "בחירת קטגוריות"}</span></button>
+        <div className="adm-pf-body adm-pe">
+          {(() => {
+            const images = draft.images;
+            const at = Math.min(sel, images.length - 1);
+            const img = images[at];
+            const mainAt = images.findIndex((x) => !x.hidden);
+            const move = (to: number) => {
+              const next = [...images];
+              const [one] = next.splice(at, 1);
+              next.splice(to, 0, one);
+              set({ images: next });
+              setSel(to);
+            };
+            const room = images.length + uploading.length < MAX_IMAGES;
+            return (
+              <div
+                className={`adm-pe-media${dragOver ? " over" : ""}`}
+                onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => { e.preventDefault(); setDragOver(false); addFiles([...e.dataTransfer.files]); }}
+              >
+                <input ref={fileInput} type="file" accept={IMAGE_TYPES.join(",")} multiple hidden onChange={(e) => { addFiles([...(e.target.files ?? [])]); e.target.value = ""; }} />
+                <div className="adm-pe-stage">
+                  {img ? (
+                    <>
+                      <img src={img.src} alt="" className={img.hidden ? "hid" : undefined} />
+                      <span className="badge">{img.hidden ? "מוסתרת באתר" : at === mainAt ? "התמונה הראשית" : `${at + 1} מתוך ${images.length}`}</span>
+                    </>
+                  ) : (
+                    <button type="button" className="empty" onClick={() => fileInput.current?.click()}>{I.upload(34)}<b>הוספת תמונה</b><small>JPG, PNG או WebP, עד 10MB</small></button>
+                  )}
+                </div>
+                {img ? (
+                  <div className="adm-pe-acts">
+                    <button type="button" onClick={() => move(0)} disabled={at === 0 || Boolean(img.hidden)}>{I.star()}<span>ראשית</span></button>
+                    <button type="button" onClick={() => move(at - 1)} disabled={at === 0}>{I.right()}<span>להקדים</span></button>
+                    <button type="button" onClick={() => move(at + 1)} disabled={at === images.length - 1}>{I.left()}<span>לאחר</span></button>
+                    <button type="button" onClick={() => set({ images: images.map((x, j) => (j === at ? { ...x, hidden: !x.hidden } : x)) })} disabled={img.id === undefined} title={img.id === undefined ? "אפשר להסתיר אחרי השמירה" : undefined}>{img.hidden ? I.eye() : I.eyeOff()}<span>{img.hidden ? "להציג" : "להסתיר"}</span></button>
+                    <button type="button" className="del" onClick={() => { set({ images: images.filter((_, j) => j !== at) }); setSel(Math.max(0, at - 1)); }}>{I.trash()}<span>מחיקה</span></button>
+                  </div>
+                ) : null}
+                {img && variations.length > 0 ? (
+                  <div className="adm-pe-opts">
+                    <small>באילו אפשרויות מוצגת התמונה הזו?</small>
+                    <div>
+                      {variations.map((v) => {
+                        const on = links[v.id] === keyOf(img);
+                        return (
+                          <button key={v.id} type="button" className={on ? "on" : ""} aria-pressed={on} onClick={() => setLinks((l) => { const next = { ...l }; if (on) delete next[v.id]; else next[v.id] = keyOf(img); return next; })}>{v.label}</button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
+                <div className="adm-pe-strip">
+                  {images.map((x, i) => (
+                    <button key={`${x.id ?? x.src}-${i}`} type="button" className={`${i === at ? "on" : ""}${x.hidden ? " hid" : ""}`} onClick={() => setSel(i)} aria-label={`תמונה ${i + 1}`} aria-pressed={i === at}>
+                      <img src={x.src} alt="" loading="lazy" />
+                    </button>
+                  ))}
+                  {uploading.map((u) => (
+                    <span key={u.key} className="up" aria-busy="true"><img src={u.preview} alt="" /><i><i style={{ width: `${Math.round(u.progress * 100)}%` }} /></i></span>
+                  ))}
+                  {room ? <button type="button" className="add" onClick={() => fileInput.current?.click()} aria-label="העלאת תמונות">{I.plus()}</button> : null}
+                </div>
+                <details className="adm-pe-link">
+                  <summary>יש לי קישור לתמונה</summary>
+                  <div className="adm-pimg-add">
+                    <input id="p-img-url" className="adm-in" dir="ltr" placeholder="https://…" value={newImage} onChange={(e) => setNewImage(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addImage(); } }} aria-label="קישור לתמונה" />
+                    <button type="button" className="adm-btn ghost" onClick={addImage} disabled={!newImage.trim()}>הוספה</button>
+                  </div>
+                </details>
               </div>
-            </div>
-          </section>
+            );
+          })()}
 
-          <section className="adm-pf-g">
-            <h3>מחיר ומלאי</h3>
+          <div className="adm-pe-info">
+            <textarea id="p-name" className="adm-pe-name" rows={2} value={draft.name} maxLength={200} autoFocus={id === "new"} placeholder="שם המוצר" aria-label="שם המוצר" onChange={(e) => set({ name: e.target.value.replace(/\n/g, " ") })} />
+
             {simple ? (
-              <div className="adm-pf-prices">
-                <div className="adm-field">
-                  <label htmlFor="p-price">מחיר רגיל</label>
-                  <span className="adm-money"><input id="p-price" className="adm-in" inputMode="decimal" dir="ltr" placeholder="0" value={draft.regularPrice} onChange={(e) => set({ regularPrice: money(e.target.value) })} /><i>₪</i></span>
-                </div>
-                <div className="adm-field">
-                  <label htmlFor="p-sale">מחיר מבצע</label>
-                  <span className="adm-money"><input id="p-sale" className="adm-in" inputMode="decimal" dir="ltr" placeholder="ללא" value={draft.salePrice} onChange={(e) => set({ salePrice: money(e.target.value) })} /><i>₪</i></span>
-                </div>
+              <div className="adm-pe-prices">
+                <label>
+                  <span>מחיר</span>
+                  <span className="v"><i>₪</i><input id="p-price" inputMode="decimal" dir="ltr" placeholder="0" value={draft.regularPrice} onChange={(e) => set({ regularPrice: money(e.target.value) })} /></span>
+                </label>
+                <label className={draft.salePrice ? "sale" : ""}>
+                  <span>במבצע</span>
+                  <span className="v"><i>₪</i><input id="p-sale" inputMode="decimal" dir="ltr" placeholder="ללא" value={draft.salePrice} onChange={(e) => set({ salePrice: money(e.target.value) })} /></span>
+                </label>
               </div>
             ) : <p className="adm-hint">למוצר הזה יש מידות או גרסאות, והמחירים שלהן נערכים בחנות עצמה.</p>}
-            <div className="adm-field">
-              <label htmlFor="p-sku">מק״ט</label>
-              <input id="p-sku" className="adm-in" dir="ltr" value={draft.sku} maxLength={80} onChange={(e) => set({ sku: e.target.value })} />
-            </div>
-            <div className="adm-pf-sw">
+
+            <div className="adm-pe-rows">
               <Switch on={(draft.status ?? loadedStatus) === "publish"} onChange={(on) => set({ status: on ? "publish" : loadedStatus && loadedStatus !== "publish" ? undefined : "draft" })} label={(draft.status ?? loadedStatus) === "publish" ? "מפורסם באתר" : `${STATUS_LABEL[draft.status ?? loadedStatus] ?? "טיוטה"}, לא מוצג באתר`} />
               <Switch on={draft.stockStatus === "instock"} onChange={(on) => set({ stockStatus: on ? "instock" : "outofstock" })} label={draft.stockStatus === "instock" ? "במלאי" : "אזל מהמלאי"} />
             </div>
-          </section>
 
-          </div>
-          <div className="adm-pf-col">
-          <section className="adm-pf-g">
-            <h3>תמונות</h3>
-            {draft.images.length || uploading.length ? (
-              <ul className="adm-pimgs">
-                {draft.images.map((img, i) => {
-                  const main = i === draft.images.findIndex((x) => !x.hidden);
-                  const move = (to: number) => {
-                    const next = [...draft.images];
-                    const [one] = next.splice(i, 1);
-                    next.splice(to, 0, one);
-                    set({ images: next });
-                  };
-                  return (
-                    <li key={`${img.id ?? img.src}-${i}`} className={img.hidden ? "hid" : undefined}>
-                      <img src={img.src} alt="" loading="lazy" />
-                      <span className="adm-pimg-t">
-                        <b>{img.hidden ? "מוסתרת" : main ? "תמונה ראשית" : `תמונה ${i + 1}`}</b>
-                        <small>{img.hidden ? "לא מוצגת באתר" : main ? "מוצגת בכרטיס ובראש עמוד המוצר" : "בגלריית המוצר"}</small>
-                      </span>
-                      <span className="adm-pimg-b">
-                        <button type="button" className="adm-ib" onClick={() => move(0)} disabled={i === 0 || Boolean(img.hidden)} aria-label="הפיכה לתמונה הראשית" title="הפיכה לתמונה הראשית">{I.star()}</button>
-                        <button type="button" className="adm-ib" onClick={() => move(i - 1)} disabled={i === 0} aria-label="הזזה למעלה" title="הזזה למעלה">{I.up()}</button>
-                        <button type="button" className="adm-ib" onClick={() => move(i + 1)} disabled={i === draft.images.length - 1} aria-label="הזזה למטה" title="הזזה למטה">{I.down()}</button>
-                        <button
-                          type="button"
-                          className="adm-ib"
-                          onClick={() => set({ images: draft.images.map((x, j) => (j === i ? { ...x, hidden: !x.hidden } : x)) })}
-                          disabled={img.id === undefined}
-                          aria-label={img.hidden ? "הצגה באתר" : "הסתרה מהאתר"}
-                          title={img.id === undefined ? "אפשר להסתיר אחרי השמירה" : img.hidden ? "הצגה באתר" : "הסתרה מהאתר"}
-                        >
-                          {img.hidden ? I.eye() : I.eyeOff()}
-                        </button>
-                        <button type="button" className="adm-ib danger" onClick={() => set({ images: draft.images.filter((_, j) => j !== i) })} aria-label="מחיקת התמונה מהמוצר" title="מחיקת התמונה מהמוצר">{I.close()}</button>
-                      </span>
-                      {variations.length > 0 ? (
-                        <span className="adm-pimg-opt">
-                          {variations.some((v) => links[v.id] === keyOf(img)) ? (
-                            <span className="adm-pimg-chips" aria-label="האפשרויות שמציגות את התמונה הזו">
-                              {variations.filter((v) => links[v.id] === keyOf(img)).map((v) => (
-                                <em key={v.id}>
-                                  {v.label}
-                                  <button
-                                    type="button"
-                                    onClick={() => setLinks((l) => { const next = { ...l }; delete next[v.id]; return next; })}
-                                    aria-label={`הסרת החיבור של ${v.label}`}
-                                    title="הסרת החיבור"
-                                  >
-                                    {I.close()}
-                                  </button>
-                                </em>
-                              ))}
-                            </span>
-                          ) : <small>לא מחוברת לאפשרות</small>}
-                          <select
-                            className="adm-in"
-                            value=""
-                            aria-label="חיבור התמונה לאפשרות"
-                            onChange={(e) => { const vid = Number(e.target.value); if (vid) setLinks((l) => ({ ...l, [vid]: keyOf(img) })); }}
-                          >
-                            <option value="">חיבור לאפשרות…</option>
-                            {variations.filter((v) => links[v.id] !== keyOf(img)).map((v) => (
-                              <option key={v.id} value={v.id}>{v.label}{links[v.id] ? " (כעת בתמונה אחרת)" : ""}</option>
-                            ))}
-                          </select>
-                        </span>
-                      ) : null}
-                    </li>
-                  );
-                })}
-                {uploading.map((u) => (
-                  <li key={u.key} className="adm-pimg-up" aria-busy="true">
-                    <img src={u.preview} alt="" />
-                    <span className="adm-pimg-t"><b>מעלים…</b></span>
-                    <span className="adm-pimg-bar"><i style={{ width: `${Math.round(u.progress * 100)}%` }} /></span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            <div
-              className={`adm-drop${dragOver ? " over" : ""}`}
-              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-              onDragLeave={() => setDragOver(false)}
-              onDrop={(e) => { e.preventDefault(); setDragOver(false); addFiles([...e.dataTransfer.files]); }}
-              onClick={() => { if (draft.images.length + uploading.length < MAX_IMAGES) fileInput.current?.click(); }}
-            >
-              <input ref={fileInput} type="file" accept={IMAGE_TYPES.join(",")} multiple hidden onChange={(e) => { addFiles([...(e.target.files ?? [])]); e.target.value = ""; }} />
-              <button type="button" className="adm-btn ghost" disabled={draft.images.length + uploading.length >= MAX_IMAGES}>{I.upload(18)}<span>העלאת תמונות</span></button>
-              <small>או גררו קבצים לכאן · JPG, PNG או WebP, עד 10MB</small>
+            <div className="adm-pe-cats">
+              {draft.categories.map((cid) => (
+                <span key={cid} className="adm-tagc adm-tagc-x" dir="auto">
+                  {decodeHtmlEntities(names.get(cid) ?? `קטגוריה ${cid}`)}
+                  <button type="button" onClick={() => set({ categories: draft.categories.filter((x) => x !== cid) })} aria-label="הסרת הקטגוריה">{I.close()}</button>
+                </span>
+              ))}
+              <button type="button" className="add" onClick={() => setPicking(true)}>{I.plus()}<span>{draft.categories.length ? "קטגוריה" : "בחירת קטגוריות"}</span></button>
             </div>
-            <label className="adm-pimg-or" htmlFor="p-img-url">או הדביקו קישור לתמונה</label>
-            <div className="adm-pimg-add">
-              <input id="p-img-url" className="adm-in" dir="ltr" placeholder="https://…" value={newImage} onChange={(e) => setNewImage(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addImage(); } }} aria-label="קישור לתמונה" />
-              <button type="button" className="adm-btn ghost" onClick={addImage} disabled={!newImage.trim()}>הוספה</button>
-            </div>
-          </section>
 
-          <section className="adm-pf-g">
-            <h3>תיאור</h3>
-            <div className="adm-field">
-              <label htmlFor="p-short">תיאור קצר</label>
-              <textarea id="p-short" rows={2} value={draft.shortDescription} onChange={(e) => set({ shortDescription: e.target.value })} />
+            <div className="adm-pe-text">
+              <textarea id="p-short" rows={2} value={draft.shortDescription} placeholder="משפט קצר על המוצר" aria-label="תיאור קצר" onChange={(e) => set({ shortDescription: e.target.value })} />
+              <textarea id="p-desc" rows={4} value={draft.description} placeholder="התיאור המלא (אפשר HTML בסיסי)" aria-label="תיאור מלא" onChange={(e) => set({ description: e.target.value })} />
             </div>
-            <div className="adm-field">
-              <label htmlFor="p-desc">תיאור מלא</label>
-              <textarea id="p-desc" rows={3} value={draft.description} onChange={(e) => set({ description: e.target.value })} />
-              <small>אפשר HTML בסיסי, כמו בחנות עצמה.</small>
-            </div>
-          </section>
-          </div>
+
+            <details className="adm-pe-link">
+              <summary>מק״ט{draft.sku ? `: ${draft.sku}` : ""}</summary>
+              <input id="p-sku" className="adm-in" dir="ltr" value={draft.sku} maxLength={80} aria-label="מק״ט" onChange={(e) => set({ sku: e.target.value })} />
+            </details>
           </div>
         </div>
 
@@ -429,6 +389,7 @@ export function ProductsSection({ stored, onSaved }: { stored: StoredConfig; onS
       <SectionHead title="מוצרים" />
       {view === "order" ? <ShopOrder stored={stored} onSaved={onSaved} switcher={switcher} /> : null}
       {view === "list" ? (
+      <div className="adm-shelfwrap">
       <Card
         title={data ? `${data.total} מוצרים` : "מוצרים"}
         actions={<div className="adm-hact one">{switcher}<button type="button" className="adm-btn primary" onClick={() => setEditing("new")} aria-label="מוצר חדש">{I.plus()}<span className="adm-btn-t">מוצר חדש</span></button></div>}
@@ -473,9 +434,9 @@ export function ProductsSection({ stored, onSaved }: { stored: StoredConfig; onS
               <div className="adm-pinfo">
                 <button type="button" className="adm-plink" dir="auto" onClick={() => setEditing(p.id)}>{decodeHtmlEntities(p.name)}</button>
                 <small>
-                  {priceText(p)}
-                  {" · "}{STATUS_LABEL[p.status] ?? p.status}
-                  {p.stockStatus === "outofstock" ? " · אזל מהמלאי" : ""}
+                  <span className="price">{priceText(p)}</span>
+                  {p.status !== "publish" ? <span className="st">{STATUS_LABEL[p.status] ?? p.status}</span> : null}
+                  {p.stockStatus === "outofstock" ? <span className="st out">אזל מהמלאי</span> : null}
                 </small>
               </div>
               <span className="adm-acc-a">
@@ -494,6 +455,7 @@ export function ProductsSection({ stored, onSaved }: { stored: StoredConfig; onS
           </div>
         ) : null}
       </Card>
+      </div>
       ) : null}
       {view === "list" && picked.size > 0 ? (
         <div className="adm-save adm-bulkbar" role="region" aria-label="פעולות על המוצרים שנבחרו">

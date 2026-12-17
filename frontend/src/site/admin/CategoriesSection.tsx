@@ -1,31 +1,64 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { adminCategories, type AdminCategory, type AdminProduct, type StoredConfig } from "../../lib/adminConfig";
 import { decodeHtmlEntities } from "../../lib/html";
 import { DEFAULT_SHOP } from "../../lib/siteConfig";
 import { Dropdown } from "../Dropdown";
 import { priceText } from "./ProductsSection";
-import { Card, ConfirmDialog, I, SectionHead, errorText, useAdmin } from "./ui";
+import { ConfirmDialog, I, NAV, SectionHead, errorText, useAdmin } from "./ui";
 
 const KEY = ["admin-categories-full"] as const;
 const clean = (c: AdminCategory) => ({ ...c, name: decodeHtmlEntities(c.name) });
 
-const STATUS_LABEL: Record<string, string> = { publish: "באתר", draft: "טיוטה", private: "פרטי", pending: "ממתין" };
+const productsKey = (id: number) => ["admin-category-products", id];
 
-/** The products inside one category, shown under its row. */
-function CategoryProducts({ id, name }: { id: number; name: string }) {
+/** A category as a tile: its cover is made of its own products' photos. The photos load once the tile is on screen. */
+function CategoryTile({ category, onOpen }: { category: AdminCategory; onOpen: () => void }) {
+  const el = useRef<HTMLButtonElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (!el.current) return;
+    const watch = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        setSeen(true);
+        watch.disconnect();
+      }
+    }, { rootMargin: "200px" });
+    watch.observe(el.current);
+    return () => watch.disconnect();
+  }, []);
+  const list = useQuery({ queryKey: productsKey(category.id), queryFn: () => adminCategories.products(category.id), enabled: seen && category.count > 0, staleTime: 5 * 60_000 });
+  const photos = (list.data ?? []).flatMap((p) => (p.images[0] ? [p.images[0].src] : [])).slice(0, 4);
+  const shown = photos.length >= 4 ? photos : photos.slice(0, 1);
+  return (
+    <button ref={el} type="button" className="adm-ctile" onClick={onOpen}>
+      <span className={`cover n${shown.length}`} aria-hidden="true">
+        {shown.length ? shown.map((src, i) => <img key={`${src}${i}`} src={src} alt="" loading="lazy" />) : <span className="none">{NAV.folder()}</span>}
+      </span>
+      <span className="t">
+        <b dir="auto">{category.name}</b>
+        <small>{category.count === 1 ? "מוצר אחד" : `${category.count} מוצרים`}{category.hiddenOnSite ? " · מוסתרת באתר" : ""}</small>
+      </span>
+    </button>
+  );
+}
+
+/** A category opened up: the products in it, the categories under it, and what can be done with it. */
+function CategorySheet({ category, all, tabs, onOpen, onEdit, onDelete, onClose }: { category: AdminCategory; all: AdminCategory[]; tabs: string[]; onOpen: (id: number) => void; onEdit: () => void; onDelete: () => void; onClose: () => void }) {
   const { toast, fail } = useAdmin();
   const client = useQueryClient();
   const [removing, setRemoving] = useState<AdminProduct | null>(null);
-  const key = ["admin-category-products", id];
-  const list = useQuery({ queryKey: key, queryFn: () => adminCategories.products(id), staleTime: 0 });
+  const key = productsKey(category.id);
+  const list = useQuery({ queryKey: key, queryFn: () => adminCategories.products(category.id), staleTime: 0 });
+  const children = all.filter((c) => c.parent === category.id);
+  const parent = all.find((c) => c.id === category.parent);
 
   async function remove(p: AdminProduct) {
     setRemoving(null);
     await client.cancelQueries({ queryKey: key });
     client.setQueryData<AdminProduct[]>(key, (items) => items?.filter((x) => x.id !== p.id));
     try {
-      await adminCategories.removeProduct(id, p.id);
+      await adminCategories.removeProduct(category.id, p.id);
       toast("המוצר הורד מהקטגוריה");
       void client.invalidateQueries({ queryKey: KEY });
       void client.invalidateQueries({ queryKey: ["admin-products"] });
@@ -34,43 +67,64 @@ function CategoryProducts({ id, name }: { id: number; name: string }) {
       void client.invalidateQueries({ queryKey: key });
     }
   }
-  if (list.isError) return <p className="adm-err" role="alert">{errorText(list.error)}</p>;
-  if (!list.data)
-    return (
-      <ul className="adm-cprods" aria-busy="true" aria-label="טוענים מוצרים">
-        {Array.from({ length: 3 }, (_, i) => (
-          <li key={i} className="adm-cprod" aria-hidden="true"><span className="adm-sk adm-sk-img" /><div className="adm-pinfo"><span className="adm-sk adm-sk-line" style={{ width: "55%" }} /><span className="adm-sk adm-sk-line short" /></div></li>
-        ))}
-      </ul>
-    );
-  if (list.data.length === 0) return <p className="adm-hint adm-cprods">אין מוצרים בקטגוריה הזאת.</p>;
+
   return (
     <>
-    <ul className="adm-cprods">
-      {list.data.map((p) => (
-        <li key={p.id} className="adm-cprod">
-          {p.images[0] ? <img src={p.images[0].src} alt="" loading="lazy" /> : <span className="adm-pnoimg" aria-hidden="true">{I.image()}</span>}
-          <div className="adm-pinfo">
-            <span dir="auto">{decodeHtmlEntities(p.name)}</span>
-            <small>
-              {priceText(p)}
-              {" · "}{STATUS_LABEL[p.status] ?? p.status}
-              {p.stockStatus === "outofstock" ? " · אזל מהמלאי" : ""}
-            </small>
+      <div className="adm-modal adm-sheet" role="dialog" aria-modal="true" aria-label={category.name} onClick={onClose} onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}>
+        <div className="adm-card adm-pform adm-csheet" onClick={(e) => e.stopPropagation()}>
+          <header className="adm-pf-h">
+            <div className="adm-csheet-t">
+              {parent ? <button type="button" className="up" onClick={() => onOpen(parent.id)}>{I.right()}<span dir="auto">{parent.name}</span></button> : null}
+              <h2 dir="auto">{category.name}</h2>
+              <small>{category.count === 1 ? "מוצר אחד" : `${category.count} מוצרים`}{category.hiddenOnSite ? " · מוסתרת באתר" : ""}{tabs.length ? ` · בלשונית ${tabs.join(", ")}` : ""}</small>
+            </div>
+            <button type="button" className="adm-ib" onClick={onClose} aria-label="סגירה" autoFocus>{I.close()}</button>
+          </header>
+          <div className="adm-pf-body">
+            {children.length ? (
+              <div className="adm-csubs">
+                {children.map((c) => (
+                  <button key={c.id} type="button" onClick={() => onOpen(c.id)}><span dir="auto">{c.name}</span><b>{c.count}</b></button>
+                ))}
+              </div>
+            ) : null}
+            {list.isError ? <p className="adm-err" role="alert">{errorText(list.error)}</p> : null}
+            {!list.data && !list.isError ? (
+              <ul className="adm-cgoods" aria-busy="true" aria-label="טוענים מוצרים">
+                {Array.from({ length: 4 }, (_, i) => <li key={i} aria-hidden="true"><span className="adm-sk ph" /><span className="adm-sk adm-sk-line" style={{ width: "70%" }} /></li>)}
+              </ul>
+            ) : null}
+            {list.data?.length === 0 ? <p className="adm-hint adm-cnone">אין עדיין מוצרים בקטגוריה הזאת. מוסיפים אותם מתוך המוצר עצמו.</p> : null}
+            {list.data?.length ? (
+              <ul className="adm-cgoods">
+                {list.data.map((p) => (
+                  <li key={p.id}>
+                    {p.images[0] ? <img className="ph" src={p.images[0].src} alt="" loading="lazy" /> : <span className="ph" aria-hidden="true">{I.image()}</span>}
+                    <b dir="auto">{decodeHtmlEntities(p.name)}</b>
+                    <small><span>{priceText(p)}</span>{p.status !== "publish" ? <em>לא באתר</em> : null}{p.stockStatus === "outofstock" ? <em>אזל</em> : null}</small>
+                    <button type="button" className="out" onClick={() => setRemoving(p)} aria-label={`הורדת ${decodeHtmlEntities(p.name)} מהקטגוריה`} title="הורדה מהקטגוריה">{I.close()}</button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
-          <button type="button" className="adm-ib danger adm-cprm" onClick={() => setRemoving(p)} aria-label={`הורדת ${decodeHtmlEntities(p.name)} מהקטגוריה`}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 12h12" /></svg></button>
-        </li>
-      ))}
-    </ul>
-    {removing ? (
-      <ConfirmDialog
-        title="להוריד את המוצר מהקטגוריה?"
-        text={`"${decodeHtmlEntities(removing.name)}" יוסר מ"${name}" ומתתי־הקטגוריות שלה. המוצר עצמו לא נמחק.`}
-        confirmLabel="הורדה"
-        onConfirm={() => void remove(removing)}
-        onCancel={() => setRemoving(null)}
-      />
-    ) : null}
+          <footer className="adm-pf-f">
+            <div className="adm-csheet-f">
+              <button type="button" className="adm-btn ghost" onClick={onEdit}>{I.edit()}<span>שינוי שם או מיקום</span></button>
+              <button type="button" className="adm-btn ghost del" onClick={onDelete}>{I.trash()}<span>מחיקה</span></button>
+            </div>
+          </footer>
+        </div>
+      </div>
+      {removing ? (
+        <ConfirmDialog
+          title="להוריד את המוצר מהקטגוריה?"
+          text={`"${decodeHtmlEntities(removing.name)}" יוסר מ"${category.name}" ומתתי־הקטגוריות שלה. המוצר עצמו לא נמחק.`}
+          confirmLabel="הורדה"
+          onConfirm={() => void remove(removing)}
+          onCancel={() => setRemoving(null)}
+        />
+      ) : null}
     </>
   );
 }
@@ -207,54 +261,39 @@ export function CategoriesSection({ stored }: { stored: StoredConfig }) {
     ].filter(Boolean).join(" ");
   };
 
+  const opened = all.find((c) => c.id === open);
+  const tiles = search.trim() ? rows : rows.filter((c) => c.depth === 0);
+
   return (
     <div className="adm-section">
       <SectionHead title="קטגוריות" />
-      <Card
-        title={list.data ? `${all.length} קטגוריות` : "קטגוריות"}
-        actions={<button type="button" className="adm-btn primary" onClick={() => setEditing("new")}>{I.plus()}<span>קטגוריה חדשה</span></button>}
-      >
-        <div className="adm-ptools">
-          <input className="adm-in" type="search" placeholder="חיפוש קטגוריה…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="חיפוש קטגוריה" />
+      <div className="adm-cbar">
+        <input className="adm-in" type="search" placeholder="חיפוש קטגוריה…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="חיפוש קטגוריה" />
+        <button type="button" className="adm-btn primary" onClick={() => setEditing("new")} aria-label="קטגוריה חדשה">{I.plus()}<span>חדשה</span></button>
+      </div>
+      {list.isError ? <p className="adm-err" role="alert">{errorText(list.error)}</p> : null}
+      {list.isLoading ? (
+        <div className="adm-ctiles" aria-busy="true" aria-label="טוענים קטגוריות">
+          {Array.from({ length: 6 }, (_, i) => <span key={i} className="adm-sk adm-ctile-sk" aria-hidden="true" />)}
         </div>
-        {list.isError ? <p className="adm-err" role="alert">{errorText(list.error)}</p> : null}
-        {list.isLoading ? (
-          <ul className="adm-rows flat adm-plist" aria-busy="true" aria-label="טוענים קטגוריות">
-            {Array.from({ length: 7 }, (_, i) => (
-              <li key={i} className="adm-prow" aria-hidden="true">
-                <div className="adm-pinfo"><span className="adm-sk adm-sk-line" style={{ width: `${60 - (i % 3) * 12}%` }} /><span className="adm-sk adm-sk-line short" /></div>
-                <span className="adm-sk adm-sk-btn" /><span className="adm-sk adm-sk-btn" />
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        <ul className="adm-rows flat adm-plist">
-          {rows.map((c) => {
-            const tabsUsing = usedBy(c.id);
-            return (
-              <li key={c.id} className="adm-citem">
-              <div className={`adm-prow adm-crow${c.depth ? " sub" : ""}`} style={c.depth > 1 ? { marginInlineStart: (c.depth - 1) * 22 } : undefined}>
-                <button type="button" className="adm-pinfo adm-ctoggle" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>
-                  <span className="adm-ctitle"><span dir="auto">{c.name}</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></span>
-                  <small>
-                    {c.count} מוצרים
-                    {c.hiddenOnSite ? " · מוסתרת באתר" : ""}
-                    {tabsUsing.length ? ` · בלשונית ${tabsUsing.join(", ")}` : ""}
-                  </small>
-                </button>
-                <span className="adm-acc-a">
-                  <button type="button" className="adm-ib" onClick={() => setEditing(c)} aria-label={`עריכת ${c.name}`}>{I.edit()}</button>
-                  <button type="button" className="adm-ib danger" onClick={() => setDeleting(c)} aria-label={`מחיקת ${c.name}`}>{I.trash()}</button>
-                </span>
-              </div>
-              {open === c.id ? <CategoryProducts id={c.id} name={c.name} /> : null}
-              </li>
-            );
-          })}
-          {list.data && rows.length === 0 ? <li className="adm-hint">לא נמצאו קטגוריות.</li> : null}
-        </ul>
-      </Card>
+      ) : null}
+      <div className="adm-ctiles">
+        {tiles.map((c) => <CategoryTile key={c.id} category={c} onOpen={() => setOpen(c.id)} />)}
+      </div>
+      {list.data && tiles.length === 0 ? <p className="adm-hint">לא נמצאו קטגוריות.</p> : null}
 
+      {opened ? (
+        <CategorySheet
+          key={opened.id}
+          category={opened}
+          all={all}
+          tabs={usedBy(opened.id)}
+          onOpen={setOpen}
+          onEdit={() => setEditing(opened)}
+          onDelete={() => setDeleting(opened)}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
       {editing !== null ? <CategoryForm category={editing} all={all} onClose={() => setEditing(null)} onSaved={saved} /> : null}
       {deleting ? <ConfirmDialog title="למחוק את הקטגוריה?" text={deleteText(deleting)} onConfirm={() => void remove(deleting)} onCancel={() => setDeleting(null)} /> : null}
     </div>

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { adminConfig, adminShopOrder, type StoredConfig } from "../../lib/adminConfig";
 import { decodeHtmlEntities } from "../../lib/html";
 import { DEFAULT_SHOP } from "../../lib/siteConfig";
-import { Card, ConfirmDialog, I, SaveBar, errorText, moveItem, useAdmin } from "./ui";
+import { Card, ConfirmDialog, I, SaveBar, errorText, useAdmin } from "./ui";
 
 const PAGE = 60;
 
@@ -23,7 +23,7 @@ export function ShopOrder({ stored, onSaved, switcher }: { stored: StoredConfig;
   const [placing, setPlacing] = useState<number | null>(null);
   const [placeTo, setPlaceTo] = useState("");
   /** A drag by finger on the handle: the row follows the finger and the list scrolls near the screen's edges. */
-  const touch = useRef<{ id: number; row: HTMLElement; startY: number; startScroll: number; y: number; frame: number } | null>(null);
+  const touch = useRef<{ id: number; row: HTMLElement; startX: number; startY: number; startScroll: number; x: number; y: number; frame: number } | null>(null);
   const overRef = useRef<number | null>(null);
   useEffect(() => () => { if (touch.current) cancelAnimationFrame(touch.current.frame); }, []);
 
@@ -54,7 +54,7 @@ export function ShopOrder({ stored, onSaved, switcher }: { stored: StoredConfig;
     const row = e.currentTarget.closest("li") as HTMLElement | null;
     if (!row) return;
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* the finger already lifted */ }
-    const state = { id, row, startY: e.clientY, startScroll: window.scrollY, y: e.clientY, frame: 0 };
+    const state = { id, row, startX: e.clientX, startY: e.clientY, startScroll: window.scrollY, x: e.clientX, y: e.clientY, frame: 0 };
     touch.current = state;
     setDragging(id);
     const tick = () => {
@@ -63,7 +63,7 @@ export function ShopOrder({ stored, onSaved, switcher }: { stored: StoredConfig;
       const edge = 90;
       if (t.y < edge) window.scrollBy(0, -Math.ceil((edge - t.y) / 6));
       else if (t.y > window.innerHeight - edge) window.scrollBy(0, Math.ceil((t.y - (window.innerHeight - edge)) / 6));
-      t.row.style.transform = `translateY(${t.y - t.startY + window.scrollY - t.startScroll}px)`;
+      t.row.style.transform = `translate(${t.x - t.startX}px, ${t.y - t.startY + window.scrollY - t.startScroll}px)`;
       t.frame = requestAnimationFrame(tick);
     };
     state.frame = requestAnimationFrame(tick);
@@ -71,8 +71,9 @@ export function ShopOrder({ stored, onSaved, switcher }: { stored: StoredConfig;
   function touchMove(e: ReactPointerEvent<HTMLElement>) {
     const t = touch.current;
     if (!t) return;
+    t.x = e.clientX;
     t.y = e.clientY;
-    t.row.style.transform = `translateY(${t.y - t.startY + window.scrollY - t.startScroll}px)`;
+    t.row.style.transform = `translate(${t.x - t.startX}px, ${t.y - t.startY + window.scrollY - t.startScroll}px)`;
     // The row under the finger, ignoring the dragged row itself.
     t.row.style.pointerEvents = "none";
     const under = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>("[data-pos]");
@@ -165,14 +166,15 @@ export function ShopOrder({ stored, onSaved, switcher }: { stored: StoredConfig;
           </ul>
         ) : null}
 
-        <ol className="adm-rows flat adm-plist adm-ord">
+        {rows.length ? <p className="adm-hint">כך הם מסודרים בחנות. גוררים מהנקודות, או נוגעים במוצר כדי להעביר אותו.</p> : null}
+        <ol className="adm-shelf">
           {rows.slice(0, shown).map((id, i) => {
             const p = byId.get(id)!;
             return (
               <li
                 key={id}
                 data-pos={i}
-                className={`adm-prow adm-orow${dragging === id ? " drag" : ""}${over === i && dragging !== id ? " over" : ""}`}
+                className={`${dragging === id ? "drag" : ""}${over === i && dragging !== id ? " over" : ""}`}
                 draggable
                 onDragStart={(e) => { setDragging(id); e.dataTransfer.effectAllowed = "move"; }}
                 onDragOver={(e) => { e.preventDefault(); setOver(i); }}
@@ -180,8 +182,14 @@ export function ShopOrder({ stored, onSaved, switcher }: { stored: StoredConfig;
                 onDrop={(e) => { e.preventDefault(); if (dragging !== null) move(rows.indexOf(dragging), i); setDragging(null); setOver(null); }}
                 onDragEnd={() => { setDragging(null); setOver(null); }}
               >
+                <button type="button" className="card" onClick={() => openPlace(id)} aria-label={`${decodeHtmlEntities(p.name)}, מקום ${i + 1}. העברה למקום אחר`}>
+                  {p.image ? <img src={p.image} alt="" loading="lazy" draggable={false} /> : <span className="ph" aria-hidden="true">{I.image()}</span>}
+                  <span className="no">{i + 1}</span>
+                  <b dir="auto">{decodeHtmlEntities(p.name)}</b>
+                  <small>{p.price ? `₪${p.price}` : "ללא מחיר"}</small>
+                </button>
                 <span
-                  className="adm-grip"
+                  className="grip"
                   aria-hidden="true"
                   onPointerDown={(e) => touchStart(e, id)}
                   onPointerMove={touchMove}
@@ -189,17 +197,6 @@ export function ShopOrder({ stored, onSaved, switcher }: { stored: StoredConfig;
                   onPointerCancel={touchEnd}
                 >
                   {I.grip()}
-                </span>
-                <button type="button" className="adm-pos" onClick={() => openPlace(id)} aria-label={`מקום ${i + 1}, העברה למקום אחר`} title="העברה למקום אחר">{i + 1}</button>
-                {p.image ? <img src={p.image} alt="" loading="lazy" draggable={false} /> : <span className="adm-pnoimg" aria-hidden="true">{I.image()}</span>}
-                <div className="adm-pinfo">
-                  <span className="adm-pname" dir="auto">{decodeHtmlEntities(p.name)}</span>
-                  <small>{p.price ? `₪${p.price}` : "ללא מחיר"}</small>
-                </div>
-                <span className="adm-acc-a adm-ord-a">
-                  <button type="button" className="adm-btn ghost small adm-top" disabled={i === 0} onClick={() => move(i, 0)}>לראש</button>
-                  <button type="button" className="adm-ib" disabled={i === 0} onClick={() => edit(moveItem(rows, i, -1))} aria-label="להקדים">{I.up()}</button>
-                  <button type="button" className="adm-ib" disabled={i === rows.length - 1} onClick={() => edit(moveItem(rows, i, 1))} aria-label="לאחר">{I.down()}</button>
                 </span>
               </li>
             );

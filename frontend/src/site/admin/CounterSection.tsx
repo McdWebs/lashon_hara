@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { adminConfig, type StoredConfig } from "../../lib/adminConfig";
 import { DEFAULT_COUNTER } from "../../lib/siteConfig";
-import { Card, ConfirmDialog, SaveBar, SectionHead, Switch, errorText, useAdmin } from "./ui";
+import { ConfirmDialog, SaveBar, SectionHead, Switch, errorText, useAdmin } from "./ui";
 
 export function CounterSection({ stored, onSaved }: { stored: StoredConfig | null; onSaved: () => void }) {
   const { toast, fail } = useAdmin();
@@ -50,22 +50,30 @@ export function CounterSection({ stored, onSaved }: { stored: StoredConfig | nul
 
   return (
     <div className="adm-section">
-      <SectionHead title="מונה הצמידים" text="המספר שמופיע בראש עמוד הפעילות: כמה צמידים חולקו חינם." onReset={custom ? () => setResetting(true) : undefined} resetText="חזרה למספר המקורי" />
+      <SectionHead title="מונה הצמידים" text="זה המספר בראש עמוד הפעילות. נוגעים בו כדי לשנות." onReset={custom ? () => setResetting(true) : undefined} resetText="חזרה למספר המקורי" />
 
-      <Card title="המספר באתר">
-        <div className="adm-counter">
-          <div className="adm-field">
-            <label htmlFor="adm-count">כמה צמידים חולקו</label>
-            <input id="adm-count" className="adm-in big" inputMode="numeric" dir="ltr" value={text} disabled={sample} onChange={(e) => { setText(e.target.value); setError(""); }} />
+      <section className={`adm-odo${sample ? " sample" : ""}`}>
+        <input
+          dir="ltr"
+          inputMode="numeric"
+          aria-label="כמה צמידים חולקו"
+          value={sample ? "000,000" : /^\d+$/.test(text) && text.length <= 10 ? Number(text).toLocaleString("en-US") : text}
+          disabled={sample}
+          onChange={(e) => { setText(e.target.value.replace(/[,\s]/g, "")); setError(""); }}
+        />
+        <span>צמידים חולקו</span>
+        {!sample ? (
+          <div className="adm-odo-b">
+            {[100, 1000, 10000].map((n) => (
+              <button key={n} type="button" onClick={() => { setText(String((value || 0) + n)); setError(""); }} dir="ltr">+{n.toLocaleString("en-US")}</button>
+            ))}
           </div>
-          <div className="adm-preview" aria-live="polite">
-            <small>כך זה נראה באתר</small>
-            <b dir="ltr">{value === null ? "000,000" : value === undefined ? "—" : value.toLocaleString("en-US")}</b>
-          </div>
-        </div>
-        <Switch on={sample} onChange={setSample} label="להציג מספר לדוגמה (000,000) עד שיש מספר סופי" />
+        ) : null}
+      </section>
+      <section className="adm-sec">
+        <Switch on={sample} onChange={setSample} label="עדיין אין מספר סופי, להציג 000,000" />
         {error ? <p className="adm-err" role="alert">{error}</p> : null}
-      </Card>
+      </section>
 
       <SaveBar dirty={dirty} saving={saving} onSave={() => void save()} onDiscard={() => { setSample(saved === null); setText(saved === null ? "" : String(saved)); setError(""); }} />
       {resetting ? <ConfirmDialog title="לחזור למספר המקורי?" text="המספר שהזנתם יוחלף במספר שהיה באתר מההתחלה." confirmLabel="חזרה" onConfirm={() => void reset()} onCancel={() => setResetting(false)} /> : null}

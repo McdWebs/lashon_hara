@@ -94,10 +94,6 @@ export function ImagesSection({ stored, onSaved }: { stored: StoredConfig; onSav
                               <button type="button" className="adm-btn small ghost" disabled={Boolean(busy)} onClick={() => { target.current = slot; pick.current?.click(); }}>
                                 {custom ? "החלפה נוספת" : "החלפה"}
                               </button>
-                              <button type="button" className="adm-btn small ghost" onClick={() => setViewing(slot)}>
-                                {I.eye()}
-                                הגדלה
-                              </button>
                               {custom ? (
                                 <button type="button" className="adm-link" disabled={Boolean(busy)} onClick={() => void back(slot)}>
                                   חזרה למקורית
