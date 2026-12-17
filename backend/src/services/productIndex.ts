@@ -5,7 +5,7 @@ type Item = Awaited<ReturnType<typeof listProducts>>["items"][number];
 type Page = { items: Item[]; total: number; totalPages: number };
 
 const REFRESH_MS = 5 * 60_000;
-let index: { at: number; items: Item[]; haystacks: string[]; membership: Map<number, Set<number>> } | null = null;
+let index: { at: number; items: Item[]; haystacks: string[]; membership: Map<number, Set<number>>; /** Each product's place in the store's best-sellers order. */ popularity: Map<number, number> } | null = null;
 let loading: Promise<void> | null = null;
 
 /** Params the in-memory search understands; anything else goes to the live store. */
@@ -27,8 +27,21 @@ export async function refreshProductIndex() {
       all.push(...res.items);
       if (page >= res.totalPages) break;
     }
+    const popularity = new Map<number, number>();
+    try {
+      for (let page = 1; page <= 20; page += 1) {
+        const res = await listProducts(new URLSearchParams({ per_page: "100", page: String(page), orderby: "popularity" }));
+        for (const p of res.items) popularity.set(Number(p.id), popularity.size);
+        if (page >= res.totalPages) break;
+      }
+    } catch (err) {
+      console.error("popularity order failed", (err as Error).message);
+      popularity.clear();
+      index?.popularity.forEach((place, id) => popularity.set(id, place));
+    }
     index = {
       at: Date.now(),
+      popularity,
       items: all,
       membership,
       haystacks: all.map((p) => fold([p.name, ...((p.categories as Array<{ name: string }>) ?? []).map((c) => c.name)].join(" "))),
@@ -91,32 +104,45 @@ export async function orderedPage(params: URLSearchParams, order: number[]): Pro
   return { items: items.slice((page - 1) * perPage, page * perPage), total: items.length, totalPages: Math.max(1, Math.ceil(items.length / perPage)) };
 }
 
-/** Answers a shop search from memory, or returns null when it should go to the live store instead. */
+/**
+ * Answers a shop search, or any list of a category, from memory. Null means: ask the live store.
+ * Category lists are never left to the store while we know the real categories, even from an older copy:
+ * its own category filter follows an outdated tree and mixes in products from other categories.
+ */
 export function searchIndex(params: URLSearchParams): Page | null {
-  if (!index || Date.now() - index.at > 3 * REFRESH_MS) return null;
+  if (!index) return null;
   for (const key of params.keys()) if (!SUPPORTED.has(key)) return null;
-  const orderby = params.get("orderby") ?? "";
-  if (orderby && !["date", "price", "title"].includes(orderby)) return null;
+  const orderby = params.get("orderby") || "date";
+  if (!["date", "price", "title", "popularity"].includes(orderby)) return null;
+  if (orderby === "popularity" && !index.popularity.size) return null;
   const term = fold(params.get("search") ?? "");
-  if (!term) return null;
+  const categories = idsOf(params.get("category"));
+  if (term) {
+    if (Date.now() - index.at > 3 * REFRESH_MS) return null;
+  } else if (!categories.length || !index.membership.size) return null;
 
-  const words = term.split(" ");
-  const categories = (params.get("category") ?? "").split(",").filter(Boolean).map(Number);
+  const { haystacks, membership, popularity } = index;
+  const words = term ? term.split(" ") : [];
   const min = params.has("min_price") ? Number(params.get("min_price")) : undefined;
   const max = params.has("max_price") ? Number(params.get("max_price")) : undefined;
 
   let items = index.items.filter((p, i) => {
-    if (!words.every((w) => index!.haystacks[i].includes(w))) return false;
-    if (!inCategories(p, categories, index!.membership)) return false;
+    if (!words.every((w) => haystacks[i].includes(w))) return false;
+    if (!inCategories(p, categories, membership)) return false;
     const price = Number((p.prices as { price: string }).price);
     if (min !== undefined && price < min) return false;
     if (max !== undefined && price > max) return false;
     return true;
   });
 
+  // The list is kept newest first, so "date" needs no sorting.
   const dir = params.get("order") === "asc" ? 1 : -1;
-  if (orderby === "price") items = [...items].sort((a, b) => dir * (Number((a.prices as { price: string }).price) - Number((b.prices as { price: string }).price)));
+  const price = (p: Item) => Number((p.prices as { price: string }).price);
+  const place = (p: Item) => popularity.get(Number(p.id)) ?? popularity.size;
+  if (orderby === "price") items = [...items].sort((a, b) => dir * (price(a) - price(b)));
   else if (orderby === "title") items = [...items].sort((a, b) => dir * String(a.name).localeCompare(String(b.name), "he"));
+  else if (orderby === "popularity") items = [...items].sort((a, b) => place(a) - place(b));
+  else if (dir === 1) items = [...items].reverse();
 
   const perPage = Math.min(100, Math.max(1, Number(params.get("per_page")) || 24));
   const page = Math.max(1, Number(params.get("page")) || 1);

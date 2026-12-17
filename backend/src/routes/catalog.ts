@@ -128,8 +128,8 @@ catalogRouter.get("/products", async (req, res) => {
         }
       }
     }
-    // Typed searches are answered from the product list kept in memory, so they do not wait on the live store.
-    const found = params.has("search") ? searchIndex(params) : null;
+    // Searches and category lists are answered from the product list kept in memory: it is fast, and it has the real categories.
+    const found = params.has("search") || params.has("category") ? searchIndex(params) : null;
     if (found) {
       res.json(found);
       return;
