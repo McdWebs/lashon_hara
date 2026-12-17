@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { adminConfig, type StoredConfig } from "../../lib/adminConfig";
-import { fetchCategories, type WcCategory } from "../../lib/catalog";
+import { fetchAllCategories, type PickableCategory } from "./categories";
 import { DEFAULT_SHOP, SORT_CATALOG, priceLabel, type PriceRange, type ShopCollection, type ShopConfig } from "../../lib/siteConfig";
 import { Card, ConfirmDialog, I, SaveBar, SectionHead, Switch, errorText, moveItem, same, useAdmin } from "./ui";
 
@@ -10,7 +10,7 @@ const LINKED_FROM_HOME = new Set(["bracelets", "clothing", "sport", "special"]);
 
 const newKey = () => `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 4)}`;
 
-export function CategoryPicker({ selected, onChange, onClose, categories }: { selected: number[]; onChange: (ids: number[]) => void; onClose: () => void; categories: WcCategory[] }) {
+export function CategoryPicker({ selected, onChange, onClose, categories }: { selected: number[]; onChange: (ids: number[]) => void; onClose: () => void; categories: PickableCategory[] }) {
   const [search, setSearch] = useState("");
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -58,7 +58,7 @@ export function ShopSection({ stored, onSaved }: { stored: StoredConfig | null; 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const categories = useQuery({ queryKey: ["admin-categories"], queryFn: fetchCategories, staleTime: 5 * 60_000 });
+  const categories = useQuery({ queryKey: ["admin-categories"], queryFn: fetchAllCategories, staleTime: 5 * 60_000 });
   const names = useMemo(() => new Map((categories.data ?? []).map((c) => [c.id, c.name])), [categories.data]);
   const dirty = !same(draft, saved);
 
@@ -172,7 +172,12 @@ export function ShopSection({ stored, onSaved }: { stored: StoredConfig | null; 
                   ) : (
                     <>
                       <div className="adm-cats">
-                        {c.categories.map((id) => <span key={id} className="adm-tagc" dir="auto">{names.get(id) ?? `קטגוריה ${id}`}</span>)}
+                        {c.categories.map((id) => (
+                          <span key={id} className="adm-tagc adm-tagc-x" dir="auto">
+                            {names.get(id) ?? `קטגוריה ${id}`}
+                            <button type="button" onClick={() => setCollection(c.key, { categories: c.categories.filter((x) => x !== id) })} aria-label={`הסרת ${names.get(id) ?? `קטגוריה ${id}`}`}>{I.close()}</button>
+                          </span>
+                        ))}
                         {c.categories.length === 0 ? <span className="adm-warn-t">לא נבחרו קטגוריות</span> : null}
                         <button type="button" className="adm-btn ghost small" onClick={() => setPicking(c.key)}>{I.plus()}<span>בחירת קטגוריות</span></button>
                       </div>

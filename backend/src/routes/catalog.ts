@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { env } from "../config/env.js";
 import { getOrders } from "../services/productOrder.js";
-import { clearProductIndex, orderedPage, refreshProductIndex, searchIndex, startProductIndex } from "../services/productIndex.js";
+import { clearProductIndex, orderedPage, realCategories, refreshProductIndex, searchIndex, startProductIndex } from "../services/productIndex.js";
 import { getProduct, listCategories, listProducts, listProductsByIds } from "../services/woocommerce.js";
 import { adminVariationImages } from "../services/wcAdmin.js";
 
@@ -151,7 +151,9 @@ catalogRouter.get("/products/:id", async (req, res) => {
       const photos = await adminVariationImages(req.params.id);
       return { ...found, variations: found.variations.map((v) => ({ ...v, image: photos.get(v.id) ?? null })) };
     });
-    res.json(product);
+    // The public API gives some products with no categories, and the page picks its similar products by category.
+    const categories = realCategories(Number(req.params.id));
+    res.json(categories?.length ? { ...(product as object), categories } : product);
   } catch (err) {
     console.error(err);
     res.status(404).json({ error: "product_not_found" });

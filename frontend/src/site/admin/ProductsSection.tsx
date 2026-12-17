@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { adminProducts, type AdminProduct, type ProductInput, type ProductList, type StoredConfig } from "../../lib/adminConfig";
-import { fetchCategories } from "../../lib/catalog";
+import { fetchAllCategories } from "./categories";
 import { MAX_PHOTO, uploadProductImage } from "../../lib/media";
 import { decodeHtmlEntities } from "../../lib/html";
 import { BulkEdit } from "./BulkEdit";
@@ -30,7 +30,6 @@ const EMPTY: ProductInput = {
 
 const fromProduct = (p: AdminProduct): ProductInput => ({
   name: decodeHtmlEntities(p.name),
-  status: p.status === "publish" ? "publish" : "draft",
   regularPrice: p.regularPrice,
   salePrice: p.salePrice,
   stockStatus: p.stockStatus === "outofstock" ? "outofstock" : "instock",
@@ -43,9 +42,18 @@ const fromProduct = (p: AdminProduct): ProductInput => ({
 
 const STATUS_LABEL: Record<string, string> = { publish: "מפורסם", draft: "טיוטה", private: "פרטי", pending: "ממתין", trash: "באשפה" };
 
+export function priceText(p: AdminProduct) {
+  if (p.salePrice) return <><s>₪{p.regularPrice}</s> ₪{p.salePrice}</>;
+  if (p.regularPrice) return `₪${p.regularPrice}`;
+  if (p.price) return p.type === "variable" ? `החל מ־₪${p.price}` : `₪${p.price}`;
+  return "ללא מחיר";
+}
+
 function ProductForm({ id, onClose, onSaved }: { id: number | "new"; onClose: () => void; onSaved: (product: AdminProduct) => void }) {
   const { toast, fail } = useAdmin();
   const [draft, setDraft] = useState<ProductInput | null>(id === "new" ? EMPTY : null);
+  /** The status the product came with. It is sent back only if the switch ends up somewhere else. */
+  const [loadedStatus, setLoadedStatus] = useState("");
   /** Products with sizes or colours are priced per variation in the store, not here. */
   const [simple, setSimple] = useState(true);
   const [picking, setPicking] = useState(false);
@@ -58,13 +66,14 @@ function ProductForm({ id, onClose, onSaved }: { id: number | "new"; onClose: ()
   /** The product's options (colors, sizes), and which photo each one shows: option id to the photo's key. */
   const [variations, setVariations] = useState<NonNullable<AdminProduct["variations"]>>([]);
   const [links, setLinks] = useState<Record<number, string>>({});
-  const categories = useQuery({ queryKey: ["admin-categories"], queryFn: fetchCategories, staleTime: 5 * 60_000 });
+  const categories = useQuery({ queryKey: ["admin-categories"], queryFn: fetchAllCategories, staleTime: 5 * 60_000 });
   const names = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
 
   useEffect(() => {
     if (id === "new") return;
     adminProducts.get(id).then((p) => {
       setSimple(p.type === "simple");
+      setLoadedStatus(p.status);
       const next = fromProduct(p);
       const options = p.variations ?? [];
       // An option can have a photo that is not in the product's own list; it is shown too, so it can be seen and moved.
@@ -202,7 +211,7 @@ function ProductForm({ id, onClose, onSaved }: { id: number | "new"; onClose: ()
               <input id="p-sku" className="adm-in" dir="ltr" value={draft.sku} maxLength={80} onChange={(e) => set({ sku: e.target.value })} />
             </div>
             <div className="adm-pf-sw">
-              <Switch on={draft.status === "publish"} onChange={(on) => set({ status: on ? "publish" : "draft" })} label={draft.status === "publish" ? "מפורסם באתר" : "טיוטה, לא מוצג באתר"} />
+              <Switch on={(draft.status ?? loadedStatus) === "publish"} onChange={(on) => set({ status: on ? "publish" : loadedStatus && loadedStatus !== "publish" ? undefined : "draft" })} label={(draft.status ?? loadedStatus) === "publish" ? "מפורסם באתר" : `${STATUS_LABEL[draft.status ?? loadedStatus] ?? "טיוטה"}, לא מוצג באתר`} />
               <Switch on={draft.stockStatus === "instock"} onChange={(on) => set({ stockStatus: on ? "instock" : "outofstock" })} label={draft.stockStatus === "instock" ? "במלאי" : "אזל מהמלאי"} />
             </div>
           </section>
@@ -464,7 +473,7 @@ export function ProductsSection({ stored, onSaved }: { stored: StoredConfig; onS
               <div className="adm-pinfo">
                 <button type="button" className="adm-plink" dir="auto" onClick={() => setEditing(p.id)}>{decodeHtmlEntities(p.name)}</button>
                 <small>
-                  {p.salePrice ? <><s>₪{p.regularPrice}</s> ₪{p.salePrice}</> : p.regularPrice ? `₪${p.regularPrice}` : "ללא מחיר"}
+                  {priceText(p)}
                   {" · "}{STATUS_LABEL[p.status] ?? p.status}
                   {p.stockStatus === "outofstock" ? " · אזל מהמלאי" : ""}
                 </small>

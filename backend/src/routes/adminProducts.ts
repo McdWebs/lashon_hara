@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { adminBulkUpdate, adminCategoryProducts, forgetAdminProductRows, adminRemoveFromCategory, adminCreateCategory, adminCreateProduct, adminDeleteCategory, adminGetProduct, adminListCategories, adminSetVariationImage, adminVariations, adminListProducts, adminTrashProduct, adminUpdateCategory, adminUpdateProduct, WcAdminError } from "../services/wcAdmin.js";
+import { adminBulkUpdate, adminCategoryProducts, forgetAdminProductRows, adminRemoveFromCategory, adminCreateCategory, adminCreateProduct, adminDeleteCategory, adminGetProduct, adminListCategoriesCounted, adminSetVariationImage, adminVariations, adminListProducts, adminTrashProduct, adminUpdateCategory, adminUpdateProduct, WcAdminError } from "../services/wcAdmin.js";
 import { getOrders } from "../services/productOrder.js";
 import { orderedItems } from "../services/productIndex.js";
 import crypto from "node:crypto";
@@ -25,7 +25,8 @@ const price = z.string().trim().regex(/^(\d+(\.\d{1,2})?)?$/);
 
 const body = z.object({
   name: z.string().trim().min(1).max(200),
-  status: z.enum(["publish", "draft"]),
+  // Left out when an edit does not touch it.
+  status: z.enum(["publish", "draft"]).optional(),
   regularPrice: price,
   salePrice: price,
   stockStatus: z.enum(["instock", "outofstock"]),
@@ -136,7 +137,7 @@ adminProductsRouter.post("/products", async (req, res) => {
     return;
   }
   try {
-    const product = await adminCreateProduct(parsed.data);
+    const product = await adminCreateProduct({ ...parsed.data, status: parsed.data.status ?? "draft" });
     await rememberHidden(product, parsed.data.images);
     purgeCatalog();
     res.json(await withHiddenFlags(product));
@@ -229,7 +230,7 @@ const categoryBody = z.object({ name: z.string().trim().min(1).max(80), parent: 
 adminProductsRouter.get("/categories", async (_req, res) => {
   res.set("Cache-Control", "no-store");
   try {
-    res.json({ items: await adminListCategories() });
+    res.json({ items: await adminListCategoriesCounted() });
   } catch (err) {
     fail(res, err);
   }

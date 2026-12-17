@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { adminProducts, type AdminProduct, type BulkProductChange } from "../../lib/adminConfig";
-import { fetchCategories } from "../../lib/catalog";
+import { fetchAllCategories } from "./categories";
 import { decodeHtmlEntities } from "../../lib/html";
 import { CategoryPicker } from "./ShopSection";
 import { I, errorText, useAdmin } from "./ui";
@@ -26,7 +26,7 @@ function Segmented<T extends string>({ label, value, choices, onChange }: { labe
 /** One change for all the chosen products: add or remove categories, publish or hide, in or out of stock. Anything left on "no change" stays as it is. */
 export function BulkEdit({ products, onClose, onDone }: { products: AdminProduct[]; onClose: () => void; onDone: (updated: AdminProduct[]) => void }) {
   const { toast, fail } = useAdmin();
-  const categories = useQuery({ queryKey: ["admin-categories"], queryFn: fetchCategories, staleTime: 5 * 60_000 });
+  const categories = useQuery({ queryKey: ["admin-categories"], queryFn: fetchAllCategories, staleTime: 5 * 60_000 });
   const names = new Map((categories.data ?? []).map((c) => [c.id, c.name]));
   const [add, setAdd] = useState<number[]>([]);
   const [remove, setRemove] = useState<number[]>([]);

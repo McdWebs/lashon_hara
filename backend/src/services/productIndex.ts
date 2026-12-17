@@ -5,7 +5,7 @@ type Item = Awaited<ReturnType<typeof listProducts>>["items"][number];
 type Page = { items: Item[]; total: number; totalPages: number };
 
 const REFRESH_MS = 5 * 60_000;
-let index: { at: number; items: Item[]; haystacks: string[]; membership: Map<number, Set<number>>; /** Each product's place in the store's best-sellers order. */ popularity: Map<number, number> } | null = null;
+let index: { at: number; items: Item[]; haystacks: string[]; membership: Map<number, Set<number>>; direct: Map<number, Array<{ id: number; name: string; slug: string }>>; /** Each product's place in the store's best-sellers order. */ popularity: Map<number, number> } | null = null;
 let loading: Promise<void> | null = null;
 
 /** Params the in-memory search understands; anything else goes to the live store. */
@@ -17,9 +17,9 @@ export async function refreshProductIndex() {
   if (loading) return loading;
   loading = (async () => {
     // Without the full API the list still works, on the categories the public one gives.
-    const membership = await categoryMembership().catch((err) => {
+    const { membership, direct } = await categoryMembership().catch((err) => {
       console.error("category membership failed", err.message);
-      return index?.membership ?? new Map<number, Set<number>>();
+      return { membership: index?.membership ?? new Map(), direct: index?.direct ?? new Map() };
     });
     const all: Item[] = [];
     for (let page = 1; page <= 20; page += 1) {
@@ -44,6 +44,7 @@ export async function refreshProductIndex() {
       popularity,
       items: all,
       membership,
+      direct,
       haystacks: all.map((p) => fold([p.name, ...((p.categories as Array<{ name: string }>) ?? []).map((c) => c.name)].join(" "))),
     };
   })()
@@ -65,6 +66,11 @@ function inCategories(p: Item, categories: number[], membership: Map<number, Set
   const known = membership.get(Number(p.id));
   if (known) return categories.some((id) => known.has(id));
   return (p.categories as Array<{ id: number }>).some((c) => categories.includes(c.id));
+}
+
+/** The categories a product is really tagged with, most specific first. Null when not known. */
+export function realCategories(productId: number) {
+  return index?.direct.get(productId) ?? null;
 }
 
 const idsOf = (param: string | null) => (param ?? "").split(",").filter(Boolean).map(Number);

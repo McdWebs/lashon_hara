@@ -33,6 +33,7 @@ export type AdminProduct = {
   sku: string;
   regularPrice: string;
   salePrice: string;
+  price: string;
   stockStatus: string;
   shortDescription: string;
   description: string;
@@ -43,7 +44,9 @@ export type AdminProduct = {
   /** For a product with options (colors, sizes): each option and the photo it shows now. */
   variations?: Array<{ id: number; label: string; imageId: number; imageSrc: string }>;
 };
-export type ProductInput = Omit<AdminProduct, "id" | "type" | "categories" | "link" | "onSite" | "variations"> & {
+export type ProductInput = Omit<AdminProduct, "id" | "type" | "price" | "status" | "categories" | "link" | "onSite" | "variations"> & {
+  /** Left out on an edit that does not touch it, so a private product stays private. */
+  status?: "publish" | "draft";
   categories: number[];
   /** Which photo (by its place in `images`) each option should show; null leaves the option without one. */
   variationLinks?: Array<{ variationId: number; imageIndex: number | null }>;

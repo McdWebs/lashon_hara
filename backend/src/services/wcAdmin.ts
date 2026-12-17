@@ -42,6 +42,8 @@ function adminProduct(p: Raw) {
     sku: String(p.sku ?? ""),
     regularPrice: String(p.regular_price ?? ""),
     salePrice: String(p.sale_price ?? ""),
+    /** What the store charges now. For a product with sizes or colours this is the only price on the product itself. */
+    price: String(p.price ?? ""),
     stockStatus: String(p.stock_status ?? "instock"),
     shortDescription: String(p.short_description ?? ""),
     description: String(p.description ?? ""),
@@ -72,7 +74,8 @@ export async function adminGetProduct(id: string) {
 /** The fields the form can change, in the shape the store expects. */
 export type ProductInput = {
   name: string;
-  status: "publish" | "draft";
+  /** Left out on an edit that does not touch it, so a private product stays private. */
+  status?: "publish" | "draft";
   regularPrice: string;
   salePrice: string;
   stockStatus: "instock" | "outofstock";
@@ -86,7 +89,7 @@ export type ProductInput = {
 function toStore(input: ProductInput) {
   return {
     name: input.name,
-    status: input.status,
+    ...(input.status ? { status: input.status } : {}),
     // Left out when empty so a product priced per variation keeps its prices.
     ...(input.regularPrice ? { regular_price: input.regularPrice, sale_price: input.salePrice } : {}),
     stock_status: input.stockStatus,
@@ -199,20 +202,30 @@ export type AdminCategory = ReturnType<typeof adminCategory>;
 /**
  * Which categories each published product is in, sub-categories resolved up to their parents. Read from the full API:
  * the public one returns some products with no categories at all, and its own category filter follows an outdated tree.
+ * `direct` is what each product is tagged with itself, the most specific category first.
  */
 export async function categoryMembership() {
-  const parents = new Map((await adminListCategories()).map((c) => [c.id, c.parent]));
+  const categories = await adminListCategories();
+  const parents = new Map(categories.map((c) => [c.id, c.parent]));
+  const names = new Map(categories.map((c) => [c.id, c.name]));
+  const depth = (id: number) => {
+    let d = 0;
+    for (let at = parents.get(id) ?? 0; at && d < 10; at = parents.get(at) ?? 0) d += 1;
+    return d;
+  };
   const membership = new Map<number, Set<number>>();
+  const direct = new Map<number, Array<{ id: number; name: string; slug: string }>>();
   for (let page = 1, pages = 1; page <= pages && page <= 30; page += 1) {
     const { data, headers } = await wc(`/products?status=publish&per_page=100&page=${page}&_fields=id,categories`);
     for (const p of data as unknown as Array<{ id: number; categories: Array<{ id: number }> }>) {
       const ids = new Set<number>();
       for (const c of p.categories ?? []) for (let id = c.id; id && !ids.has(id); id = parents.get(id) ?? 0) ids.add(id);
       membership.set(p.id, ids);
+      direct.set(p.id, (p.categories ?? []).map((c) => ({ id: c.id, name: names.get(c.id) ?? "", slug: "" })).sort((a, b) => depth(b.id) - depth(a.id)));
     }
     pages = Number(headers.get("x-wp-totalpages") ?? 1);
   }
-  return membership;
+  return { membership, direct };
 }
 
 /** A category and everything under it, from the tree as it is now (the store's own category filter follows an outdated one). */
@@ -236,7 +249,7 @@ export function forgetAdminProductRows() {
 function allProductRows() {
   if (productRows && Date.now() - productRows.at < 60_000) return productRows.value;
   const load = async (page: number) =>
-    wc(`/products?status=any&per_page=100&page=${page}&orderby=date&order=desc&_fields=id,name,status,type,sku,regular_price,sale_price,stock_status,categories,images,catalog_visibility,permalink`);
+    wc(`/products?status=any&per_page=100&page=${page}&orderby=date&order=desc&_fields=id,name,status,type,sku,regular_price,sale_price,price,stock_status,categories,images,catalog_visibility,permalink`);
   const value = (async () => {
     const first = await load(1);
     const pages = Math.min(30, Number(first.headers.get("x-wp-totalpages") ?? 1));
@@ -264,6 +277,19 @@ export async function adminRemoveFromCategory(id: number, productId: number) {
   const keep = product.categories.filter((c: { id: number }) => !branch.has(c.id)).map((c: { id: number }) => ({ id: c.id }));
   if (keep.length === product.categories.length) return;
   await wc(`/products/${productId}`, { method: "PUT", body: JSON.stringify({ categories: keep }) });
+}
+
+/** The categories with how many products each really holds, sub-categories included: the number that opens under it. The store's own count follows its outdated tree. */
+export async function adminListCategoriesCounted() {
+  const [all, rows] = await Promise.all([adminListCategories(), allProductRows()]);
+  const parents = new Map(all.map((c) => [c.id, c.parent]));
+  const counts = new Map<number, number>();
+  for (const p of rows) {
+    const ids = new Set<number>();
+    for (const c of p.categories) for (let id = c.id; id && !ids.has(id); id = parents.get(id) ?? 0) ids.add(id);
+    for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return all.map((c) => ({ ...c, count: counts.get(c.id) ?? 0 }));
 }
 
 export async function adminListCategories() {

@@ -4,6 +4,7 @@ import { adminCategories, type AdminCategory, type AdminProduct, type StoredConf
 import { decodeHtmlEntities } from "../../lib/html";
 import { DEFAULT_SHOP } from "../../lib/siteConfig";
 import { Dropdown } from "../Dropdown";
+import { priceText } from "./ProductsSection";
 import { Card, ConfirmDialog, I, SectionHead, errorText, useAdmin } from "./ui";
 
 const KEY = ["admin-categories-full"] as const;
@@ -52,7 +53,7 @@ function CategoryProducts({ id, name }: { id: number; name: string }) {
           <div className="adm-pinfo">
             <span dir="auto">{decodeHtmlEntities(p.name)}</span>
             <small>
-              {p.salePrice ? <><s>₪{p.regularPrice}</s> ₪{p.salePrice}</> : p.regularPrice ? `₪${p.regularPrice}` : "ללא מחיר"}
+              {priceText(p)}
               {" · "}{STATUS_LABEL[p.status] ?? p.status}
               {p.stockStatus === "outofstock" ? " · אזל מהמלאי" : ""}
             </small>
@@ -85,10 +86,14 @@ function CategoryForm({ category, all, onClose, onSaved }: { category: AdminCate
 
   // A category cannot sit under itself, so it and its own sub-categories are left out.
   const options = useMemo(() => {
-    const self = isNew ? -1 : category.id;
+    const branch = new Set(isNew ? [] : [category.id]);
+    for (let size = -1; size !== branch.size; ) {
+      size = branch.size;
+      for (const c of all) if (branch.has(c.parent)) branch.add(c.id);
+    }
     return [
       { value: "0", label: "ללא (קטגוריה ראשית)" },
-      ...all.filter((c) => c.id !== self && c.parent !== self).sort((a, b) => a.name.localeCompare(b.name, "he")).map((c) => ({ value: String(c.id), label: decodeHtmlEntities(c.name) })),
+      ...all.filter((c) => !branch.has(c.id)).sort((a, b) => a.name.localeCompare(b.name, "he")).map((c) => ({ value: String(c.id), label: decodeHtmlEntities(c.name) })),
     ];
   }, [all, category, isNew]);
 
@@ -155,10 +160,14 @@ export function CategoriesSection({ stored }: { stored: StoredConfig }) {
     const ids = new Set(all.map((c) => c.id));
     const roots = all.filter((c) => c.parent === 0 || !ids.has(c.parent)).sort(byName);
     const out: Array<AdminCategory & { depth: number }> = [];
-    for (const r of roots) {
-      out.push({ ...r, depth: 0 });
-      for (const child of all.filter((c) => c.parent === r.id).sort(byName)) out.push({ ...child, depth: 1 });
-    }
+    const seen = new Set<number>();
+    const add = (c: AdminCategory, depth: number) => {
+      if (seen.has(c.id)) return;
+      seen.add(c.id);
+      out.push({ ...c, depth });
+      for (const child of all.filter((x) => x.parent === c.id).sort(byName)) add(child, depth + 1);
+    };
+    for (const r of roots) add(r, 0);
     return q ? out.filter((c) => c.name.toLowerCase().includes(q)) : out;
   }, [all, search]);
 
@@ -224,7 +233,7 @@ export function CategoriesSection({ stored }: { stored: StoredConfig }) {
             const tabsUsing = usedBy(c.id);
             return (
               <li key={c.id} className="adm-citem">
-              <div className={`adm-prow adm-crow${c.depth ? " sub" : ""}`}>
+              <div className={`adm-prow adm-crow${c.depth ? " sub" : ""}`} style={c.depth > 1 ? { marginInlineStart: (c.depth - 1) * 22 } : undefined}>
                 <button type="button" className="adm-pinfo adm-ctoggle" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>
                   <span className="adm-ctitle"><span dir="auto">{c.name}</span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></span>
                   <small>
