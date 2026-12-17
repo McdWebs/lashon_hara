@@ -102,12 +102,28 @@ function toStore(input: ProductInput) {
   };
 }
 
+/**
+ * A product saved with no category is put by WooCommerce into the store's default category (a real shop
+ * category), so taking it out of that one would undo itself. Such a product goes to the general category instead.
+ */
+const GENERAL_CATEGORY = "כללי";
+
+async function neverEmpty(ids: number[], leaving: Set<number> = new Set()) {
+  if (ids.length) return ids;
+  const general = (await adminListCategories()).find((c) => c.name.trim() === GENERAL_CATEGORY);
+  if (general && leaving.has(general.id)) throw new WcAdminError("last_category", 400);
+  if (general) return [general.id];
+  return [(await adminCreateCategory({ name: GENERAL_CATEGORY, parent: 0 })).id];
+}
+
 export async function adminCreateProduct(input: ProductInput) {
-  return adminProduct((await wc("/products", { method: "POST", body: JSON.stringify({ type: "simple", ...toStore(input) }) })).data);
+  const categories = await neverEmpty(input.categories);
+  return adminProduct((await wc("/products", { method: "POST", body: JSON.stringify({ type: "simple", ...toStore({ ...input, categories }) }) })).data);
 }
 
 export async function adminUpdateProduct(id: string, input: ProductInput) {
-  return adminProduct((await wc(`/products/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(toStore(input)) })).data);
+  const categories = await neverEmpty(input.categories);
+  return adminProduct((await wc(`/products/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(toStore({ ...input, categories })) })).data);
 }
 
 export type AdminVariation = { id: number; label: string; imageId: number; imageSrc: string };
@@ -155,19 +171,23 @@ export type BulkChange = {
 export async function adminBulkUpdate(ids: number[], change: BulkChange) {
   const updated: AdminProduct[] = [];
   const failed: number[] = [];
+  // Looked up once, however many products are left without a category.
+  let fallback: Promise<number[]> | null = null;
+  const general = () => (fallback ??= neverEmpty([], new Set(change.removeCategories)));
   for (let at = 0; at < ids.length; at += 100) {
     const chunk = ids.slice(at, at + 100);
     const { data } = await wc(`/products?${new URLSearchParams({ include: chunk.join(","), per_page: "100", status: "any" })}`);
-    const update = (data as unknown as Raw[]).map((p) => {
+    const update = await Promise.all((data as unknown as Raw[]).map(async (p) => {
       const now = ((p.categories as Raw[]) ?? []).map((c) => Number(c.id));
-      const next = [...new Set([...now, ...change.addCategories])].filter((id) => !change.removeCategories.includes(id));
+      let next = [...new Set([...now, ...change.addCategories])].filter((id) => !change.removeCategories.includes(id));
+      if (!next.length && change.removeCategories.length) next = await general();
       return {
         id: p.id as number,
         ...(change.addCategories.length || change.removeCategories.length ? { categories: next.map((id) => ({ id })) } : {}),
         ...(change.status ? { status: change.status } : {}),
         ...(change.stockStatus ? { stock_status: change.stockStatus } : {}),
       };
-    });
+    }));
     const found = new Set(update.map((u) => u.id));
     failed.push(...chunk.filter((id) => !found.has(id)));
     if (update.length === 0) continue;
@@ -276,7 +296,8 @@ export async function adminRemoveFromCategory(id: number, productId: number) {
   const product = await adminGetProduct(String(productId));
   const keep = product.categories.filter((c: { id: number }) => !branch.has(c.id)).map((c: { id: number }) => ({ id: c.id }));
   if (keep.length === product.categories.length) return;
-  await wc(`/products/${productId}`, { method: "PUT", body: JSON.stringify({ categories: keep }) });
+  const next = await neverEmpty(keep.map((c) => c.id), branch);
+  await wc(`/products/${productId}`, { method: "PUT", body: JSON.stringify({ categories: next.map((c) => ({ id: c })) }) });
 }
 
 /** The categories with how many products each really holds, sub-categories included: the number that opens under it. The store's own count follows its outdated tree. */

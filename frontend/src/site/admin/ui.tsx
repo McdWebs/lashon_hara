@@ -16,6 +16,7 @@ export const ERRORS: Record<string, string> = {
   store_unauthorized: "החנות לא אישרה את הבקשה. בדקו את מפתח ה-API.",
   store_unavailable: "החנות לא זמינה כרגע. נסו שוב עוד רגע.",
   category_exists: "כבר יש קטגוריה בשם הזה.",
+  last_category: "זו הקטגוריה היחידה של המוצר. הוסיפו אותו קודם לקטגוריה אחרת, ואז אפשר להוריד אותו מכאן.",
   product_not_found: "המוצר לא נמצא.",
   calendar_too_large: "קובץ היומן גדול מדי.",
 };
