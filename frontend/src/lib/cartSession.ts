@@ -85,7 +85,12 @@ export function clearCartSession() {
   localStorage.removeItem(NONCE_KEY);
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+/** Woo's cart accepts changes only with a nonce, which it hands out on any cart read. */
+function isNonceProblem(data: { code?: string } | null) {
+  return typeof data?.code === "string" && /nonce/i.test(data.code);
+}
+
+async function send(path: string, init?: RequestInit) {
   const headers: Record<string, string> = {
     Accept: "application/json",
     ...(init?.headers as Record<string, string> | undefined),
@@ -98,7 +103,21 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   const res = await fetch(path, { ...init, headers });
   persistSession(res);
-  const data = (await res.json()) as T & { code?: string; message?: string };
+  const data = (await res.json().catch(() => null)) as (WcCart & { code?: string; message?: string }) | null;
+  return { res, data };
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const changes = Boolean(init?.method) && init?.method !== "GET";
+  // The cart is read lazily, so the first change can come before any nonce was received. Read the cart first.
+  if (changes && !getNonce()) await send("/api/cart");
+
+  let { res, data } = await send(path, init);
+  // The nonce is missing or has expired: fetch a fresh one with a cart read and try once more.
+  if (!res.ok && changes && isNonceProblem(data)) {
+    await send("/api/cart");
+    ({ res, data } = await send(path, init));
+  }
   if (!res.ok) {
     const message =
       typeof data?.message === "string" && data.message
@@ -108,7 +127,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
           : "cart_request_failed";
     throw new Error(message);
   }
-  return data;
+  return data as T;
 }
 
 export const cartApi = {
