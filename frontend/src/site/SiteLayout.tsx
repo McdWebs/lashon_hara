@@ -53,6 +53,24 @@ function Nav() {
   const { pathname } = useLocation();
   const { openDonate } = useContact();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuClosing, setMenuClosing] = useState(false);
+  // The menu grows out of the button that was pressed, and shrinks back into it.
+  const [origin, setOrigin] = useState({ x: 0, y: 0, r: 0 });
+  const menuBtn = useRef<HTMLButtonElement>(null);
+  function openMenu() {
+    const b = menuBtn.current?.getBoundingClientRect();
+    const x = b ? b.left + b.width / 2 : window.innerWidth / 2;
+    const y = b ? b.top + b.height / 2 : 32;
+    const reach = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    setOrigin({ x, y, r: Math.ceil(reach) + 12 });
+    setMenuClosing(false);
+    setMenuOpen(true);
+  }
+  function closeMenu() {
+    if (menuClosing) return;
+    setMenuClosing(true);
+    window.setTimeout(() => { setMenuOpen(false); setMenuClosing(false); }, 380);
+  }
   const count = useCart((s) => s.items.reduce((sum, item) => sum + item.quantity, 0) + s.pendingAdds);
   const badge = useRef<HTMLSpanElement>(null);
   const lastCount = useRef(count);
@@ -87,30 +105,39 @@ function Nav() {
             <Icon.bag />
             <span className="nbadge" ref={badge}>{count}</span>
           </Link>
-          <button className="nmenu" onClick={() => setMenuOpen(true)} aria-label={t("תפריט")}><Icon.menu /></button>
+          <button className="nmenu" ref={menuBtn} onClick={openMenu} aria-label={t("תפריט")} aria-expanded={menuOpen}><Icon.menu /></button>
         </div>
       </div>
       <Drawer
         anchor="top"
         open={menuOpen}
-        onClose={() => setMenuOpen(false)}
+        onClose={closeMenu}
         disablePortal
-        slotProps={{ paper: { className: "menu-paper", role: "dialog", "aria-label": t("תפריט") } }}
+        transitionDuration={0}
+        slotProps={{
+          backdrop: { invisible: true },
+          paper: {
+            className: `menu-paper${menuClosing ? " closing" : ""}`,
+            role: "dialog",
+            "aria-label": t("תפריט"),
+            style: { "--mx": `${origin.x}px`, "--my": `${origin.y}px`, "--mr": `${origin.r}px` } as React.CSSProperties,
+          },
+        }}
       >
         <div className="menu-top">
           <Logo />
-          <button className="iconbtn" onClick={() => setMenuOpen(false)} aria-label={t("סגירת תפריט")}><Icon.close /></button>
+          <button className="iconbtn menu-x" onClick={closeMenu} aria-label={t("סגירת תפריט")}><Icon.close /></button>
         </div>
         <nav className="mis" aria-label={t("ניווט ראשי")}>
-          {DOORS.map((door) => (
-            <Link key={door.to} to={door.to} className={`mi${doorIsCurrent(pathname, door.to) ? " cur" : ""}`} onClick={() => setMenuOpen(false)}>
+          {DOORS.map((door, i) => (
+            <Link key={door.to} to={door.to} className={`mi${doorIsCurrent(pathname, door.to) ? " cur" : ""}`} style={{ "--i": i } as React.CSSProperties} onClick={closeMenu}>
               <span>{t(door.label)}</span>
               <Icon.arrow />
             </Link>
           ))}
         </nav>
         <div className="menu-foot">
-          <LangSwitch onClick={() => setMenuOpen(false)} />
+          <LangSwitch onClick={closeMenu} />
         </div>
       </Drawer>
     </header>
@@ -130,8 +157,8 @@ function Footer() {
           <button type="button" className="btn btn-red" onClick={openDonate}><span>{t("לתרומה")}</span><Icon.arrow /></button>
           <div className="foot-icons">
             <button type="button" className="iconbtn dark" onClick={openContact} aria-label={t("צרו קשר")}><Icon.mail /></button>
-            <a className="iconbtn dark" href={SITE.instagram} aria-label="Instagram"><Icon.ig /></a>
-            <a className="iconbtn dark" href={SITE.facebook} aria-label="Facebook"><Icon.fb /></a>
+            <a className="iconbtn dark soc-ig" href={SITE.instagram} aria-label="Instagram"><Icon.ig /></a>
+            <a className="iconbtn dark soc-fb" href={SITE.facebook} aria-label="Facebook"><Icon.fb /></a>
           </div>
         </div>
       </div>
