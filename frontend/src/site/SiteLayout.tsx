@@ -51,6 +51,7 @@ function LangSwitch({ className, short, onClick }: { className?: string; short?:
 
 function Nav() {
   const { pathname } = useLocation();
+  const { openDonate } = useContact();
   const [menuOpen, setMenuOpen] = useState(false);
   const count = useCart((s) => s.items.reduce((sum, item) => sum + item.quantity, 0) + s.pendingAdds);
   const badge = useRef<HTMLSpanElement>(null);
@@ -81,6 +82,7 @@ function Nav() {
         </nav>
         <div className="nact">
           <LangSwitch className="lang" short />
+          <button type="button" className="ndon" onClick={openDonate}>{t("לתרומה")}</button>
           <Link className="ncart" to="/cart" aria-label={t("סל הקניות, {n} פריטים", { n: count })}>
             <Icon.bag />
             <span className="nbadge" ref={badge}>{count}</span>

@@ -28,6 +28,8 @@ body { margin: 0; background: #FFFFFF; }
 .ncart, .nmenu { position: relative; width: 46px; height: 46px; border-radius: 999px; border: 0; background: rgba(255,255,255,.08); color: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer; text-decoration: none; transition: background .3s ease; }
 .ncart:hover, .nmenu:hover { background: rgba(255,255,255,.16); }
 .nmenu { display: none; }
+.ndon { height: 42px; padding: 0 22px; margin-inline-end: 4px; border: 0; border-radius: 999px; background: var(--red); color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; transition: background .3s ease, transform .3s var(--ease); }
+.ndon:hover { background: #E2412F; transform: translateY(-1px); }
 .nbadge { position: absolute; top: 2px; left: 2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: var(--red); color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 .nbadge.pop { animation: lh-pop .5s var(--ease); }
 @keyframes lh-pop { 40% { transform: scale(1.35); } }
@@ -170,7 +172,8 @@ form[data-form] { display: flex; flex-direction: column; gap: 16px; }
   .nls, .lang { display: none; }
   .nmenu { display: flex; }
   .nav-in { height: 64px; }
-  .logo img, .logo img[src$="logo-en.svg"] { width: min(195px, calc(100vw - 172px)); height: auto; }
+  .logo img, .logo img[src$="logo-en.svg"] { width: min(195px, calc(100vw - 252px)); height: auto; }
+  .ndon { height: 38px; padding: 0 16px; font-size: 14px; }
   .ttl.big .ttl-h { font-size: 68px; }
   .ttl-h { font-size: 30px; }
   .pnl-paper.pnl-paper { width: 100%; }
