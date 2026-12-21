@@ -53,9 +53,9 @@ function applyPrefs(prefs: Prefs) {
 }
 
 /** One switch in the panel: a tile that goes black when on. */
-function Tile({ on, onClick, icon, children }: { on: boolean; onClick: () => void; icon: ReactNode; children: ReactNode }) {
+function Tile({ on, onClick, icon, order = 0, children }: { on: boolean; onClick: () => void; icon: ReactNode; order?: number; children: ReactNode }) {
   return (
-    <button type="button" className={`a11y-tile${on ? " on" : ""}`} aria-pressed={on} onClick={onClick}>
+    <button type="button" className={`a11y-tile${on ? " on" : ""}`} style={{ "--n": order } as React.CSSProperties} aria-pressed={on} onClick={onClick}>
       <span className="a11y-ic" aria-hidden="true">{icon}</span>
       <span>{children}</span>
     </button>
@@ -92,6 +92,49 @@ export function AccessibilityWidget() {
   }
 
   const open = Boolean(anchorEl);
+
+  // The panel grows out of the button and shrinks back into it, like the mobile menu.
+  const [go, setGo] = useState(false);
+  const [closing, setClosing] = useState(false);
+  function openPanel() {
+    setClosing(false);
+    setGo(false);
+    setAnchorEl(buttonRef.current);
+  }
+  function closePanel() {
+    if (closing) return;
+    setClosing(true);
+    window.setTimeout(() => {
+      setAnchorEl(null);
+      setClosing(false);
+      setGo(false);
+    }, 380);
+  }
+  useEffect(() => {
+    if (!open) return;
+    let second = 0;
+    // Wait for the popover to place the panel, then start the circle at the button's centre.
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => {
+        const panel = document.querySelector<HTMLElement>(".a11y-paper");
+        const btn = buttonRef.current;
+        if (!panel || !btn) return;
+        const pr = panel.getBoundingClientRect();
+        const br = btn.getBoundingClientRect();
+        const x = br.left + br.width / 2 - pr.left;
+        const y = br.top + br.height / 2 - pr.top;
+        const reach = Math.hypot(Math.max(x, pr.width - x), Math.max(y, pr.height - y));
+        panel.style.setProperty("--mx", `${x}px`);
+        panel.style.setProperty("--my", `${y}px`);
+        panel.style.setProperty("--mr", `${Math.ceil(reach) + 8}px`);
+        setGo(true);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [open]);
 
   // On phones the button sits low, and lifts only when the page end (the footer's bottom bar) is in view.
   const [atEnd, setAtEnd] = useState(false);
@@ -132,7 +175,7 @@ export function AccessibilityWidget() {
       `}</style>
       <IconButton
         ref={buttonRef}
-        onClick={() => setAnchorEl(buttonRef.current)}
+        onClick={openPanel}
         aria-label={t("a11yMenuLabel")}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -163,15 +206,16 @@ export function AccessibilityWidget() {
       <Popover
         open={open}
         anchorEl={anchorEl}
-        onClose={() => setAnchorEl(null)}
+        onClose={closePanel}
+        transitionDuration={0}
         anchorOrigin={{ vertical: "top", horizontal: "left" }}
         transformOrigin={{ vertical: "bottom", horizontal: "left" }}
         disableScrollLock
-        slotProps={{ paper: { className: "a11y-paper", role: "dialog", "aria-label": t("a11yTitle") } }}
+        slotProps={{ paper: { className: `a11y-paper${go ? " go" : ""}${closing ? " closing" : ""}`, role: "dialog", "aria-label": t("a11yTitle") } }}
       >
         <div className="a11y-head">
           <h2 className="a11y-h">{t("a11yTitle")}</h2>
-          <button type="button" className="a11y-x" onClick={() => setAnchorEl(null)} aria-label={t("a11yClose")}>
+          <button type="button" className="a11y-x" onClick={closePanel} aria-label={t("a11yClose")}>
             <CloseIcon fontSize="small" />
           </button>
         </div>
@@ -191,23 +235,23 @@ export function AccessibilityWidget() {
             </button>
           </div>
           <div className="a11y-grid">
-            <Tile on={prefs.readableFont} onClick={() => update({ readableFont: !prefs.readableFont })} icon={<TextFieldsIcon fontSize="small" />}>{t("a11yReadableFont")}</Tile>
-            <Tile on={prefs.spacing} onClick={() => update({ spacing: !prefs.spacing })} icon={<FormatLineSpacingIcon fontSize="small" />}>{t("a11ySpacing")}</Tile>
-            <Tile on={prefs.underlineLinks} onClick={() => update({ underlineLinks: !prefs.underlineLinks })} icon={<LinkIcon fontSize="small" />}>{t("a11yUnderlineLinks")}</Tile>
+            <Tile order={0} on={prefs.readableFont} onClick={() => update({ readableFont: !prefs.readableFont })} icon={<TextFieldsIcon fontSize="small" />}>{t("a11yReadableFont")}</Tile>
+            <Tile order={1} on={prefs.spacing} onClick={() => update({ spacing: !prefs.spacing })} icon={<FormatLineSpacingIcon fontSize="small" />}>{t("a11ySpacing")}</Tile>
+            <Tile order={2} on={prefs.underlineLinks} onClick={() => update({ underlineLinks: !prefs.underlineLinks })} icon={<LinkIcon fontSize="small" />}>{t("a11yUnderlineLinks")}</Tile>
           </div>
 
           <p className="a11y-sec">{t("a11yDisplaySection")}</p>
           <div className="a11y-grid">
-            <Tile on={prefs.contrast} onClick={() => update({ contrast: !prefs.contrast })} icon={<ContrastIcon fontSize="small" />}>{t("a11yContrast")}</Tile>
-            <Tile on={prefs.grayscale} onClick={() => update({ grayscale: !prefs.grayscale })} icon={<FilterBAndWIcon fontSize="small" />}>{t("a11yGrayscale")}</Tile>
-            <Tile on={prefs.reduceMotion} onClick={() => update({ reduceMotion: !prefs.reduceMotion })} icon={<MotionPhotosOffIcon fontSize="small" />}>{t("a11yReduceMotion")}</Tile>
-            <Tile on={prefs.cursor} onClick={() => update({ cursor: !prefs.cursor })} icon={<MouseIcon fontSize="small" />}>{t("a11yCursor")}</Tile>
+            <Tile order={3} on={prefs.contrast} onClick={() => update({ contrast: !prefs.contrast })} icon={<ContrastIcon fontSize="small" />}>{t("a11yContrast")}</Tile>
+            <Tile order={4} on={prefs.grayscale} onClick={() => update({ grayscale: !prefs.grayscale })} icon={<FilterBAndWIcon fontSize="small" />}>{t("a11yGrayscale")}</Tile>
+            <Tile order={5} on={prefs.reduceMotion} onClick={() => update({ reduceMotion: !prefs.reduceMotion })} icon={<MotionPhotosOffIcon fontSize="small" />}>{t("a11yReduceMotion")}</Tile>
+            <Tile order={6} on={prefs.cursor} onClick={() => update({ cursor: !prefs.cursor })} icon={<MouseIcon fontSize="small" />}>{t("a11yCursor")}</Tile>
           </div>
         </div>
 
         <div className="a11y-foot">
           <button type="button" className="a11y-reset" onClick={reset}><RestartAltIcon fontSize="small" />{t("a11yReset")}</button>
-          <Link className="a11y-link" to={loc("/accessibility")} onClick={() => setAnchorEl(null)}>{t("a11yStatement")}</Link>
+          <Link className="a11y-link" to={loc("/accessibility")} onClick={closePanel}>{t("a11yStatement")}</Link>
         </div>
       </Popover>
     </>

@@ -1329,3 +1329,22 @@ form > fieldset > legend { padding: 0 0 14px; font-size: 22px; font-weight: 800;
 .a11y-link { font-size: 14px; font-weight: 700; color: #0D0D0D; text-decoration: underline; text-underline-offset: 4px; }
 .a11y-link:hover { color: #E21F26; }
 .a11y-grid > .a11y-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+/* the panel grows out of the floating button and shrinks back into it */
+.a11y-paper.MuiPaper-root { clip-path: circle(0 at var(--mx, 0px) var(--my, 100%)); }
+.a11y-paper.MuiPaper-root.go { animation: a11y-grow .5s var(--ease) both; }
+.a11y-paper.MuiPaper-root.go.closing { animation: a11y-shrink .36s cubic-bezier(.65,0,.35,1) both; }
+@keyframes a11y-grow { from { clip-path: circle(0 at var(--mx) var(--my)); } to { clip-path: circle(var(--mr) at var(--mx) var(--my)); } }
+@keyframes a11y-shrink { from { clip-path: circle(var(--mr) at var(--mx) var(--my)); } to { clip-path: circle(0 at var(--mx) var(--my)); } }
+@keyframes a11y-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.a11y-paper.go .a11y-h, .a11y-paper.go .a11y-x, .a11y-paper.go .a11y-sec, .a11y-paper.go .a11y-size, .a11y-paper.go .a11y-tile, .a11y-paper.go .a11y-foot { animation: a11y-rise .5s var(--ease) both; }
+.a11y-paper.go .a11y-h, .a11y-paper.go .a11y-x { animation-delay: .1s; }
+.a11y-paper.go .a11y-sec:nth-of-type(1), .a11y-paper.go .a11y-size { animation-delay: .15s; }
+.a11y-paper.go .a11y-tile { animation-delay: calc(.2s + var(--n, 0) * .045s); }
+.a11y-paper.go .a11y-foot { animation-delay: .5s; }
+.a11y-paper.go.closing .a11y-h, .a11y-paper.go.closing .a11y-x, .a11y-paper.go.closing .a11y-sec, .a11y-paper.go.closing .a11y-size, .a11y-paper.go.closing .a11y-tile, .a11y-paper.go.closing .a11y-foot { animation: none; opacity: 0; transition: opacity .15s ease; }
+.a11y-fab:active { transform: scale(.92); }
+@media (prefers-reduced-motion: reduce) {
+  .a11y-paper.MuiPaper-root, .a11y-paper.MuiPaper-root.go, .a11y-paper.MuiPaper-root.go.closing { animation: none; clip-path: none; }
+  .a11y-paper.go * { animation: none !important; }
+}
