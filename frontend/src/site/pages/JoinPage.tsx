@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { t, Link, useNavigate } from "../i18n";
 import { Dialog } from "@mui/material";
@@ -72,10 +72,16 @@ function StoryForm() {
   );
 }
 
-/** Videos that show what a lecture is like, offered to schools that only want bracelets. Add more here. */
-const LECTURE_VIDEOS: Array<{ title: string; url: string }> = [
-  { title: "ההרצאה של לשון הרע לא מדבר אליי", url: "https://vimeo.com/662680986/186cfef65f" },
-];
+/** The lecture video, played inside the window. */
+const LECTURE_VIDEO = { src: "/videos/lecture.mp4", poster: "/videos/lecture-poster.jpg", title: "ההרצאה של לשון הרע לא מדבר אליי" };
+
+function LectureVideo() {
+  return (
+    <div className="ask-v">
+      <video src={LECTURE_VIDEO.src} poster={LECTURE_VIDEO.poster} controls playsInline preload="metadata" disablePictureInPicture aria-label={t(LECTURE_VIDEO.title)} />
+    </div>
+  );
+}
 
 /**
  * A school's bracelet request. When it is complete, a window asks whether they would like a lecture too:
@@ -87,6 +93,11 @@ function SchoolForm({ onClose }: { onClose: () => void }) {
   // Schools that want only bracelets say why they do not want a lecture.
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState(false);
+  // "Are you sure?" after choosing bracelets only.
+  const [confirming, setConfirming] = useState(false);
+  // How the request is sent: bracelets only, or with a note that they would like a lecture too.
+  const [interested, setInterested] = useState(false);
+  const interestedNow = useRef(false);
   const form = useSiteForm(
     {
       name: { required: true },
@@ -107,7 +118,7 @@ function SchoolForm({ onClose }: { onClose: () => void }) {
     {
       kind: "school_order",
       initial: { gender: "mixed", ...loadSchoolDraft()?.values },
-      toPayload: (v) => ({ ...v, noLectureReason: reason.trim() }),
+      toPayload: (v) => (interestedNow.current ? { ...v, lectureInterest: true } : { ...v, noLectureReason: reason.trim() }),
       gate: () => { setAsking(true); return true; },
       onSent: () => clearSchoolDraft(),
     },
@@ -124,19 +135,32 @@ function SchoolForm({ onClose }: { onClose: () => void }) {
     onClose();
     navigate("/activity");
   }
+  function interest() {
+    interestedNow.current = true;
+    setInterested(true);
+    setAsking(false);
+    void form.submitNow();
+  }
+  // Bracelets only needs a reason, then one more confirmation.
   function braceletsOnly() {
     if (!reason.trim()) {
       setReasonError(true);
       document.getElementById("no-lecture-reason")?.focus();
       return;
     }
+    setConfirming(true);
+  }
+  function confirmSend() {
+    interestedNow.current = false;
+    setInterested(false);
+    setConfirming(false);
     setAsking(false);
     void form.submitNow();
   }
 
   return (
     <>
-      <FormShell form={form} submitLabel={t("המשך")} thanksTitle={t("הבקשה נקלטה.")} thanksText={t("נחזור אליכם לאחר בדיקת הפרטים.")}>
+      <FormShell form={form} submitLabel={t("המשך")} thanksTitle={t("הבקשה נקלטה.")} thanksText={t(interested ? "נחזור אליכם לאחר בדיקת הפרטים, גם לגבי ההרצאה." : "נחזור אליכם לאחר בדיקת הפרטים.")}>
         <div className="two">
           <Field f={form.field("name")} label={t("שם מלא")} auto="name" />
           <Field f={form.field("role")} label={t("תפקיד")} />
@@ -170,30 +194,44 @@ function SchoolForm({ onClose }: { onClose: () => void }) {
       <Dialog open={asking} onClose={() => setAsking(false)} disablePortal slotProps={{ paper: { className: "ask-paper", role: "dialog", "aria-label": t("הזמנת הרצאה") } }}>
         <button className="iconbtn ask-x" onClick={() => setAsking(false)} aria-label={t("סגירה")}><Icon.close /></button>
         <h3 className="ask-h disp">{t("רגע לפני שליחה")}</h3>
-        <p className="ask-p">{t("רוצים להזמין גם הרצאה לבית הספר?")}</p>
-        <button type="button" className="btn btn-red" onClick={lecture}><span>{t("להזמין הרצאה")}</span><Icon.arrow /></button>
-        <p className="ask-s">{t("נעבור ללוח ההרצאות לבחירת תאריך. הפרטים שמילאתם נשמרים ויופיעו מוכנים בבקשה להרצאה.")}</p>
-        <div className="ask-or">{t("או")}</div>
-        <div className="ask-b">
-          <b>{t("רק צמידים")}</b>
-          <span>{t("אפשר לשלוח את הבקשה בלי הרצאה. לפני שמחליטים, כך נראית הרצאה:")}</span>
-          <ul>
-            {LECTURE_VIDEOS.map((v) => <li key={v.url}><a href={v.url} target="_blank" rel="noreferrer"><Icon.play />{t(v.title)}</a></li>)}
-          </ul>
-          <div className={`fld${reasonError ? " bad" : ""}`}>
-            <label htmlFor="no-lecture-reason">{t("למה לא הרצאה?")}<span className="req" aria-hidden="true"> *</span></label>
-            <textarea
-              id="no-lecture-reason"
-              rows={2}
-              value={reason}
-              aria-required="true"
-              aria-invalid={reasonError || undefined}
-              onChange={(e) => { setReason(e.target.value); if (e.target.value.trim()) setReasonError(false); }}
-            />
-            <span className="err" role="alert">{reasonError ? t("שדה חובה") : ""}</span>
+        <div className="ask-g">
+          <div className="ask-r">
+            <p className="ask-p">{t("רוצים להזמין גם הרצאה לבית הספר?")}</p>
+            <button type="button" className="btn btn-red" onClick={lecture}><span>{t("להזמין הרצאה")}</span><Icon.arrow /></button>
+            <p className="ask-s">{t("נעבור ללוח ההרצאות לבחירת תאריך. הפרטים שמילאתם נשמרים ויופיעו מוכנים בבקשה להרצאה.")}</p>
+            <div className="ask-or">{t("או")}</div>
+            <div className="ask-b">
+              <button type="button" className="btn btn-ink" onClick={interest}><span>{t("נשמח להרצאה, חזרו אלינו")}</span></button>
+              <p className="ask-s">{t("נשלח את בקשת הצמידים ונסמן שאתם מעוניינים גם בהרצאה. נחזור אליכם לתיאום תאריך.")}</p>
+              <div className="ask-or">{t("או")}</div>
+              <div className={`fld${reasonError ? " bad" : ""}`}>
+                <label htmlFor="no-lecture-reason">{t("למה לא הרצאה?")}<span className="req" aria-hidden="true"> *</span></label>
+                <textarea
+                  id="no-lecture-reason"
+                  rows={2}
+                  value={reason}
+                  aria-required="true"
+                  aria-invalid={reasonError || undefined}
+                  onChange={(e) => { setReason(e.target.value); if (e.target.value.trim()) setReasonError(false); }}
+                />
+                <span className="err" role="alert">{reasonError ? t("שדה חובה") : ""}</span>
+              </div>
+              <button type="button" className="btn btn-line" onClick={braceletsOnly}><span>{t("שליחת בקשת הצמידים בלי הרצאה")}</span></button>
+            </div>
           </div>
-          <button type="button" className="btn btn-line" onClick={braceletsOnly}><span>{t("שליחת בקשת הצמידים")}</span></button>
+          <div className="ask-vc">
+            <b>{t("עדיין לא בטוחים? כך נראית הרצאה")}</b>
+            <LectureVideo />
+          </div>
         </div>
+      </Dialog>
+
+      <Dialog open={confirming} onClose={() => setConfirming(false)} disablePortal slotProps={{ paper: { className: "ask-paper ask-confirm", role: "alertdialog", "aria-label": t("אישור שליחה בלי הרצאה") } }}>
+        <h3 className="ask-h disp">{t("בטוחים שלא רוצים הרצאה?")}</h3>
+        <p className="ask-p">{t("הבקשה תישלח עם הצמידים בלבד.")}</p>
+        <button type="button" className="btn btn-ink" onClick={confirmSend}><span>{t("כן, לשלוח בלי הרצאה")}</span></button>
+        <button type="button" className="btn btn-red" onClick={() => { setConfirming(false); lecture(); }}><span>{t("להזמין הרצאה")}</span><Icon.arrow /></button>
+        <button type="button" className="btn btn-line" onClick={() => setConfirming(false)}><span>{t("חזרה")}</span></button>
       </Dialog>
     </>
   );

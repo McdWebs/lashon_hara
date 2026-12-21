@@ -1216,6 +1216,7 @@ form > fieldset > legend { padding: 0 0 14px; font-size: 22px; font-weight: 800;
 
 /* School bracelet request: the "lecture too?" window */
 .lh .ask-paper { position: relative; width: min(620px, calc(100% - 24px)); max-width: none; margin: 12px; padding: 44px 40px 36px; border-radius: 26px; display: flex; flex-direction: column; gap: 16px; }
+.lh .ask-paper > * { flex-shrink: 0; }
 .ask-x { position: absolute; top: 12px; inset-inline-end: 12px; }
 .ask-h { margin: 0; font-size: 40px; line-height: 1.05; }
 .ask-p { margin: 0 0 6px; font-size: 20px; line-height: 1.5; }
@@ -1228,7 +1229,22 @@ form > fieldset > legend { padding: 0 0 14px; font-size: 22px; font-weight: 800;
 .ask-b li a { display: inline-flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .ask-b li svg { width: 16px; height: 16px; flex: none; }
 @media (max-width: 520px) { .lh .ask-paper { padding: 40px 22px 26px; } .ask-h { font-size: 34px; } .ask-b { padding: 18px; } }
-.ask-b > b { font-size: 20px; }
+.ask-g { display: flex; flex-direction: column; gap: 16px; }
+.ask-r { display: contents; }
+.ask-r > * { order: 0; }
+.ask-vc { order: 1; display: flex; flex-direction: column; gap: 14px; }
+.ask-vc > b { font-size: 20px; }
+.ask-r > .ask-b { order: 2; }
+@media (min-width: 900px) {
+  .lh .ask-paper { width: min(940px, calc(100% - 48px)); }
+  .ask-g { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 36px; align-items: start; }
+  .ask-r { display: flex; flex-direction: column; gap: 16px; }
+  .ask-vc { order: 0; position: sticky; top: 0; }
+  .ask-vc .ask-v { height: min(500px, 60vh); }
+}
+.ask-v { width: auto; height: min(440px, 54vh); aspect-ratio: 9 / 16; max-width: 100%; margin: 0 auto; border-radius: 16px; overflow: hidden; background: #000; }
+.ask-v video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lh .ask-confirm { width: min(460px, calc(100% - 24px)); }
 
 /* stories */
 .stories-sec { padding-block: 72px; background: var(--soft); }
