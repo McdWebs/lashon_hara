@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Dialog } from "@mui/material";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate as useRouterNavigate, useParams } from "react-router-dom";
 import { t, Link, siteLang, useNavigate } from "../i18n";
@@ -21,6 +22,25 @@ function Accordion({ title, open: startOpen, children }: { title: string; open?:
       </button>
       <div className="acc-b"><div>{children}</div></div>
     </div>
+  );
+}
+
+/** "Check the size table" in a product's text opens the table. It is the picture the old store showed in its size window. */
+const SIZE_GUIDE = { title: "מידות צמידי סיליקון", image: "https://store.lashonhara.co.il/wp-content/uploads/2019/02/%D7%98%D7%91%D7%9C%D7%94-1.jpg" };
+const SIZE_PHRASE = "בטבלת המידות";
+
+/** Turns the words "the size table" in the product text into a button. */
+function withSizeLink(html: string) {
+  return html.includes(SIZE_PHRASE) ? html.replace(SIZE_PHRASE, `<button type="button" class="size-link" data-size-guide>${SIZE_PHRASE}</button>`) : html;
+}
+
+function SizeGuide({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Dialog open={open} onClose={onClose} slotProps={{ paper: { className: "sg-paper", role: "dialog", "aria-label": t(SIZE_GUIDE.title) } }}>
+      <button className="iconbtn sg-x" onClick={onClose} aria-label={t("סגירה")}><Icon.close /></button>
+      <h3 className="sg-h disp">{t(SIZE_GUIDE.title)}</h3>
+      <img className="sg-img" src={SIZE_GUIDE.image} alt={t("טבלת מידות צמידי סיליקון")} />
+    </Dialog>
   );
 }
 
@@ -60,6 +80,7 @@ function useVariation(product: WcProduct) {
 }
 
 function ProductDetail({ product }: { product: WcProduct }) {
+  const [sizeGuide, setSizeGuide] = useState(false);
   const location = useLocation();
   const routerNavigate = useRouterNavigate();
   const navigate = useNavigate();
@@ -143,6 +164,10 @@ function ProductDetail({ product }: { product: WcProduct }) {
   }
 
   const description = product.description || product.short_description || "";
+  // The size table is fetched ahead, so it is there the moment the words are pressed.
+  useEffect(() => {
+    if (description.includes(SIZE_PHRASE)) new Image().src = SIZE_GUIDE.image;
+  }, [description]);
 
   return (
     <>
@@ -221,7 +246,16 @@ function ProductDetail({ product }: { product: WcProduct }) {
           {error ? <p className="ferr on" role="alert">{error}</p> : null}
 
           <div className="accs">
-            {description ? <Accordion title={t("פרטי המוצר")} open><div className="acc-html" dir="auto" dangerouslySetInnerHTML={{ __html: description }} /></Accordion> : null}
+            {description ? (
+              <Accordion title={t("פרטי המוצר")} open>
+                <div
+                  className="acc-html"
+                  dir="auto"
+                  onClick={(e) => { if ((e.target as HTMLElement).closest("[data-size-guide]")) setSizeGuide(true); }}
+                  dangerouslySetInnerHTML={{ __html: withSizeLink(description) }}
+                />
+              </Accordion>
+            ) : null}
             <Accordion title={t("משלוחים")}>
               <p>{t("משלוח לכל הארץ, עד הבית או לנקודות איסוף.")}</p>
               <p>{t("איסוף בנקודות איסוף, כולל מספר מעקב: ₪10. שליח עד הבית: ₪35.")}</p>
@@ -242,6 +276,7 @@ function ProductDetail({ product }: { product: WcProduct }) {
           </div>
         </section>
       ) : null}
+      <SizeGuide open={sizeGuide} onClose={() => setSizeGuide(false)} />
     </>
   );
 }

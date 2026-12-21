@@ -1348,3 +1348,12 @@ form > fieldset > legend { padding: 0 0 14px; font-size: 22px; font-weight: 800;
   .a11y-paper.MuiPaper-root, .a11y-paper.MuiPaper-root.go, .a11y-paper.MuiPaper-root.go.closing { animation: none; clip-path: none; }
   .a11y-paper.go * { animation: none !important; }
 }
+
+/* the size table: the words in the product text open it */
+.acc-html .size-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 800; color: var(--red); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.acc-html .size-link:hover { color: var(--red2); }
+.sg-paper.MuiPaper-root { position: relative; width: min(760px, calc(100% - 24px)); max-width: none; margin: 12px; padding: 40px 28px 28px; border-radius: 26px; background: #FFFFFF; color: var(--ink); font-family: 'Heebo', system-ui, sans-serif; }
+.sg-x { position: absolute; top: 12px; inset-inline-end: 12px; }
+.sg-h { margin: 0 0 18px; font-size: 40px; line-height: 1; }
+.sg-img { display: block; width: 100%; height: auto; border-radius: 12px; }
+@media (max-width: 520px) { .sg-paper.MuiPaper-root { padding: 36px 14px 16px; } .sg-h { font-size: 32px; } }
