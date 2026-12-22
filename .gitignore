@@ -11,3 +11,5 @@ frontend/dist/
 backend/dist/
 .vite/
 coverage/
+/lashon-hara-images/
+/lashon-hara-images-upgraded/
