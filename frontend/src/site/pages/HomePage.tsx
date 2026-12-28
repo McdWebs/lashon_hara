@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { t, Link, siteLang } from "../i18n";
 import { fetchProducts, fetchProductsByIds } from "../../lib/catalog";
 import { copy } from "../copy";
-import { useSiteConfig } from "../../lib/siteConfig";
-import { slotImage, useSlotImages } from "../../lib/siteImages";
+import { useSiteConfig, type ImageText } from "../../lib/siteConfig";
+import { slotImage, slotText, useSlotImages } from "../../lib/siteImages";
 import { CardsSkeleton, Icon, QuoteMark, ShopCard, Title, usePageTitle } from "../ui";
 
 type Slide = { photo: string; sig?: string; who: string; lines: string[]; side: "start" | "end"; long?: boolean };
@@ -166,6 +166,12 @@ function Hero() {
   );
 }
 
+/** The category's name over its picture, on a dark layer. `text` is what the team wrote in the admin. */
+function tileWords(text: ImageText, label: string) {
+  if (siteLang() !== "en") return text.he;
+  return text.en || (text.he === label ? t(label) : text.he);
+}
+
 export function HomePage() {
   const img = useSlotImages();
   usePageTitle(t("דף הבית"));
@@ -185,15 +191,22 @@ export function HomePage() {
       <Hero />
 
       <section className="cats" aria-label={t("קטגוריות בחנות")}>
-        {TILES.map((tile) => (
-          <Link key={tile.img} className="cat" to={`/shop?collection=${tile.collection}`}>
-            <picture>
-              {"wide" in tile ? <source media="(max-width: 900px)" srcSet={img(tile.wide) || undefined} /> : null}
-              <img src={img(tile.img) || undefined} alt="" />
-            </picture>
-            <span className="sr">{t(tile.label)}</span>
-          </Link>
-        ))}
+        {TILES.map((tile) => {
+          const text = ready ? slotText(config.images, config.imageTexts, tile.img) : null;
+          const wideText = ready && "wide" in tile ? slotText(config.images, config.imageTexts, tile.wide) : null;
+          const named = text ?? wideText;
+          return (
+            <Link key={tile.img} className="cat" to={`/shop?collection=${tile.collection}`}>
+              <picture>
+                {"wide" in tile ? <source media="(max-width: 900px)" srcSet={img(tile.wide) || undefined} /> : null}
+                <img src={img(tile.img) || undefined} alt="" />
+              </picture>
+              {text ? <span className={`tcap${"wide" in tile ? " tcap-desk" : ""}`} aria-hidden="true"><b>{tileWords(text, tile.label)}</b></span> : null}
+              {wideText ? <span className="tcap tcap-phone" aria-hidden="true"><b>{tileWords(wideText, tile.label)}</b></span> : null}
+              <span className="sr">{named ? tileWords(named, tile.label) : t(tile.label)}</span>
+            </Link>
+          );
+        })}
       </section>
 
       <section className="story">

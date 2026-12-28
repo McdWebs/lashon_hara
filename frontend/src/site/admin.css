@@ -1016,6 +1016,13 @@ p.adm-cprods { padding: 14px; }
 .adm-root .adm-img-b .adm-btn.small { align-self: stretch; height: 42px; background: var(--soft); box-shadow: none; }
 .adm-root .adm-img-b .adm-btn.small:hover { background: var(--ink); color: #FFFFFF; }
 
+/* the words as the home page shows them (.tcap in site.css, which the admin does not load) */
+.adm-part-f .tcap { position: absolute; inset: 0; display: grid; place-items: center; padding: 10px; background: rgba(0,0,0,.6); color: #FFFFFF; }
+.adm-part-f .tcap b { max-width: 100%; padding: .4em 1em; border: 2px solid currentColor; font-size: 18px; font-weight: 400; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+.adm-part-f .adm-img-busy { z-index: 1; }
+.adm-img-tx { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.adm-img-tx label { font-size: 13px; font-weight: 700; }
+
 /* ambassadors: the first one leads */
 @media (min-width: 701px) { .adm-root .adm-grid > .adm-item:first-child:not(.up) { grid-column: span 2; grid-row: span 2; } }
 

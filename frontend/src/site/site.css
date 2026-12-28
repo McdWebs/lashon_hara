@@ -282,6 +282,14 @@ form[data-form] { display: flex; flex-direction: column; gap: 16px; }
 .cat::after { content: ''; position: absolute; right: 0; left: 0; bottom: 0; height: 4px; background: var(--red); transform: scaleX(0); transform-origin: 100% 50%; transition: transform .55s var(--ease); }
 .cat:hover img { transform: scale(1.06); filter: brightness(1.35); }
 .cat:hover::after { transform: scaleX(1); }
+/* the words over an uploaded picture, like the ones drawn into the shipped pictures */
+.tcap { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; background: rgba(0,0,0,.6); color: #FFFFFF; pointer-events: none; transition: background .5s ease; }
+.tcap b { max-width: 100%; padding: .4em 1em; border: 2px solid currentColor; font-size: clamp(18px, 1.5vw, 28px); font-weight: 400; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+/* the dark layer carries the hover here: brightening the photo as well washes the words out */
+.cat:has(.tcap):hover img { filter: brightness(.96); }
+.cat:hover .tcap { background: rgba(0,0,0,.52); }
+.tcap-phone { display: none; }
+@media (max-width: 900px) { .tcap-desk { display: none; } .tcap-phone { display: grid; } }
 .story { background: #EBEBEB; padding: 70px 0; }
 .story-tx { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; max-width: 680px; }
 .story-h { margin: 0; font-size: 40px; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; }

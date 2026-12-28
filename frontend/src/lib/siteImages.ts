@@ -1,11 +1,11 @@
-import { useSiteConfig } from "./siteConfig";
+import { useSiteConfig, type ImageText } from "./siteConfig";
 
 /**
  * Every picture on the site that the team can replace from the admin (the "תמונות" tab).
  * `fallback` is the picture the site shipped with; it shows until a replacement is uploaded.
  * `width` is the widest the picture is ever shown (in pixels, doubled for sharp phone screens), so uploads are shrunk to it.
  */
-export type ImageSlot = { key: string; label: string; group: string; fallback: string; width: number; shape: "wide" | "tall" | "square" | "strip"; /** Slots with the same `set` are shown together in the admin (a person's photo and signature), and `part` names each one. */ set?: string; part?: string };
+export type ImageSlot = { key: string; label: string; group: string; fallback: string; width: number; shape: "wide" | "tall" | "square" | "strip"; /** Slots with the same `set` are shown together in the admin (a person's photo and signature), and `part` names each one. */ set?: string; part?: string; /** Words shown over an uploaded picture: `he` until the team changes them. The shipped pictures already have the words drawn in. Slots with the same `key` share them. */ text?: { key: string; he: string } };
 
 const HERO = "עמוד הבית · קרוסלת הפתיחה";
 const hero = (key: string, who: string): ImageSlot[] => [
@@ -28,12 +28,12 @@ export const IMAGE_SLOTS: ImageSlot[] = [
   ...hero("q3", "עדן בחרי"),
   ...hero("q4", "עידן דה כהן"),
   ...hero("q5", "שחר חיון"),
-  { key: "tile-bracelets", label: "צמידים", group: TILES, fallback: "/images/site/cat_bracelets.jpg", width: 700, shape: "square" },
-  { key: "tile-shirts", label: "חולצות", group: TILES, fallback: "/images/site/cat_shirts.jpg", width: 700, shape: "square" },
-  { key: "tile-caps", label: "כובעים", group: TILES, fallback: "/images/site/cat_caps.jpg", width: 700, shape: "square" },
-  { key: "tile-sport", label: "ספורט", group: TILES, fallback: "/images/site/cat_sport.jpg", width: 700, shape: "square" },
-  { key: "tile-mixed", label: "מיוחדים", group: TILES, fallback: "/images/site/cat_mixed.jpg", width: 700, shape: "square" },
-  { key: "tile-mixed-wide", label: "מיוחדים · גרסה רחבה לטלפון", group: TILES, fallback: "/images/site/cat_mixed_wide.jpg", width: 1000, shape: "wide" },
+  { key: "tile-bracelets", label: "צמידים", group: TILES, fallback: "/images/site/cat_bracelets.jpg", width: 700, shape: "square", text: { key: "tile-bracelets", he: "צמידים" } },
+  { key: "tile-shirts", label: "חולצות", group: TILES, fallback: "/images/site/cat_shirts.jpg", width: 700, shape: "square", text: { key: "tile-shirts", he: "חולצות" } },
+  { key: "tile-caps", label: "כובעים", group: TILES, fallback: "/images/site/cat_caps.jpg", width: 700, shape: "square", text: { key: "tile-caps", he: "כובעים" } },
+  { key: "tile-sport", label: "ספורט", group: TILES, fallback: "/images/site/cat_sport.jpg", width: 700, shape: "square", text: { key: "tile-sport", he: "ספורט" } },
+  { key: "tile-mixed", label: "מיוחדים", group: TILES, fallback: "/images/site/cat_mixed.jpg", width: 700, shape: "square", text: { key: "tile-mixed", he: "מיוחדים" } },
+  { key: "tile-mixed-wide", label: "מיוחדים · גרסה רחבה לטלפון", group: TILES, fallback: "/images/site/cat_mixed_wide.jpg", width: 1000, shape: "wide", text: { key: "tile-mixed", he: "מיוחדים" } },
   { key: "about-founder", label: "דוד הלפרין, המייסד", group: ABOUT, fallback: "/images/site/founder.jpg", width: 900, shape: "tall" },
   { key: "about-omer", label: "שגריר: עומר אדם", group: ABOUT, fallback: "/images/site/omer.jpg", width: 900, shape: "tall" },
   { key: "about-static", label: "שגריר: סטטיק", group: ABOUT, fallback: "/images/site/static.jpg", width: 900, shape: "tall" },
@@ -57,6 +57,14 @@ const BY_KEY = new Map(IMAGE_SLOTS.map((s) => [s.key, s]));
 /** The picture for a slot: the team's upload if there is one, otherwise the one the site shipped with. */
 export function slotImage(images: Record<string, string> | undefined, key: string): string {
   return images?.[key] ?? BY_KEY.get(key)?.fallback ?? "";
+}
+
+/** The words over a slot's picture, or null when there are none: the shipped picture has its own, and the team can clear them. */
+export function slotText(images: Record<string, string> | undefined, texts: Record<string, ImageText> | undefined, key: string): ImageText | null {
+  const slot = BY_KEY.get(key);
+  if (!slot?.text || !images?.[key]) return null;
+  const text = texts?.[slot.text.key] ?? { he: slot.text.he };
+  return text.he.trim() ? text : null;
 }
 
 /**

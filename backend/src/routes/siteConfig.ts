@@ -79,7 +79,12 @@ const images = z.object({
   slots: z.record(z.string().regex(/^[a-z0-9-]{1,40}$/), z.string().url().max(500).refine((u) => u.startsWith("https://"), "not_https")),
 });
 
-const SECTIONS = { counter, calendar, shop, lectures, flags, newCollection, productOrder, images } as const;
+/** The words shown over a replaced picture, by slot name. Empty Hebrew means the picture is shown with no words and no dark layer. */
+const imageTexts = z.object({
+  texts: z.record(z.string().regex(/^[a-z0-9-]{1,40}$/), z.object({ he: z.string().trim().max(40), en: z.string().trim().max(40).optional() })),
+});
+
+const SECTIONS = { counter, calendar, shop, lectures, flags, newCollection, productOrder, images, imageTexts } as const;
 type Section = keyof typeof SECTIONS;
 const isSection = (name: string): name is Section => name in SECTIONS;
 
@@ -102,6 +107,7 @@ siteConfigRouter.get("/", async (_req, res) => {
   if (all.flags) out.flags = all.flags;
   if (all.newCollection) out.newCollection = all.newCollection;
   if (all.images) out.images = (all.images as z.infer<typeof images>).slots;
+  if (all.imageTexts) out.imageTexts = (all.imageTexts as z.infer<typeof imageTexts>).texts;
   // Only which tabs have a hand-set order; the order itself is read on the server when the shop asks for products.
   const orders = (all.productOrder as z.infer<typeof productOrder> | undefined)?.orders;
   if (orders) out.orderedCollections = Object.entries(orders).filter(([, ids]) => ids.length > 0).map(([key]) => key);

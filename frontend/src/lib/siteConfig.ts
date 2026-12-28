@@ -35,6 +35,9 @@ export const DEFAULT_FLAGS: Flags = {
 /** The home page's new-collection block. `source` is "" for the newest products, or the key of a shop collection. */
 export type NewCollectionConfig = { he: string; en: string; source: string; /** Product ids picked by hand (up to 8). When set they replace the automatic choice. */ products?: number[] };
 
+/** The words over a replaced picture. Empty Hebrew means none. */
+export type ImageText = { he: string; en?: string };
+
 export type SiteConfig = {
   newCollection: NewCollectionConfig;
   flags: Flags;
@@ -46,6 +49,8 @@ export type SiteConfig = {
   orderedCollections: string[];
   /** Pictures the team replaced in the admin, by slot name (see siteImages.ts). */
   images: Record<string, string>;
+  /** Words the team set over those pictures, by the slot's `text.key`. */
+  imageTexts: Record<string, ImageText>;
 };
 
 /* ---------- built-in defaults: what the site shows until the team changes it ---------- */
@@ -98,6 +103,7 @@ export const DEFAULTS: SiteConfig = {
   lectures: DEFAULT_LECTURES,
   orderedCollections: [],
   images: {},
+  imageTexts: {},
 };
 
 /* ---------- price ranges ---------- */
@@ -125,7 +131,7 @@ export function priceLabel(p: PriceRange, lang: "he" | "en") {
 
 /* ---------- loading ---------- */
 
-type Stored = Partial<{ flags: Partial<Flags>; counter: number | null; calendar: CalendarConfig; shop: ShopConfig; lectures: LectureConfig[]; newCollection: NewCollectionConfig; orderedCollections: string[]; images: Record<string, string> }>;
+type Stored = Partial<{ flags: Partial<Flags>; counter: number | null; calendar: CalendarConfig; shop: ShopConfig; lectures: LectureConfig[]; newCollection: NewCollectionConfig; orderedCollections: string[]; images: Record<string, string>; imageTexts: Record<string, ImageText> }>;
 
 async function fetchStored(): Promise<Stored> {
   // Ask the server each time whether the answer changed (cheap when it did not), so an admin change is not hidden by the browser's own copy.
@@ -148,6 +154,7 @@ function merge(stored: Stored | undefined): SiteConfig {
     newCollection: stored.newCollection ?? DEFAULTS.newCollection,
     orderedCollections: stored.orderedCollections ?? [],
     images: stored.images ?? {},
+    imageTexts: stored.imageTexts ?? {},
   };
 }
 
