@@ -108,7 +108,7 @@ export function AccessibilityWidget() {
       setAnchorEl(null);
       setClosing(false);
       setGo(false);
-    }, 380);
+    }, prefs.reduceMotion ? 0 : 380);
   }
   useEffect(() => {
     if (!open) return;

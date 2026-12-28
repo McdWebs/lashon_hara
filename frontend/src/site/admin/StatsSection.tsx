@@ -170,6 +170,41 @@ function Ranked({ rows, empty, label }: { rows: Count[]; empty: string; label?: 
   );
 }
 
+const SK_BARS = [38, 52, 30, 64, 46, 72, 58, 40, 80, 62, 48, 70, 34, 56, 88, 60, 44, 76, 52, 66];
+
+/** The shape of the page while the numbers load, so nothing jumps when they arrive. */
+function StatsSkeleton() {
+  return (
+    <div className="adm-st adm-st-sk" role="status" aria-label="טוענים נתונים">
+      <section className="adm-rev" aria-hidden="true">
+        <div className="adm-rev-tabs"><span className="adm-sk" /></div>
+        <div className="adm-rev-n"><span className="adm-sk big" /><span className="adm-sk note" /></div>
+        <div className="adm-bars" style={{ gap: 3 }}>
+          {SK_BARS.map((h, i) => <span key={i}><i style={{ height: `${h}%` }} /></span>)}
+        </div>
+        <div className="adm-bars-x"><span className="adm-sk" /><span className="adm-sk" /><span className="adm-sk" /></div>
+      </section>
+      <div className="adm-kpis" aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="adm-kpi"><span className="adm-sk l" /><span className="adm-sk v" /><span className="adm-sk h" /></div>
+        ))}
+      </div>
+      <section className="adm-sec" aria-hidden="true">
+        <span className="adm-sk title" />
+        {[0, 1, 2, 3].map((i) => <span key={i} className="adm-sk step" />)}
+      </section>
+      <div className="adm-st-2" aria-hidden="true">
+        {[0, 1].map((c) => (
+          <section key={c} className="adm-sec">
+            <span className="adm-sk title" />
+            {[0, 1, 2, 3, 4].map((i) => <span key={i} className="adm-sk row" style={{ width: `${100 - i * 11}%` }} />)}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function StatsSection() {
   const { fail } = useAdmin();
   const [days, setDays] = useState<number>(30);
@@ -208,7 +243,7 @@ export function StatsSection() {
         ))}
       </div>
 
-      {!data ? <p className="adm-loading">{busy ? "טוענים…" : "לא הצלחנו לטעון את הנתונים. נסו לרענן."}</p> : null}
+      {!data ? (busy ? <StatsSkeleton /> : <p className="adm-loading">לא הצלחנו לטעון את הנתונים. נסו לרענן.</p>) : null}
 
       {data && k ? (
         <div className={`adm-st${busy ? " busy" : ""}`}>

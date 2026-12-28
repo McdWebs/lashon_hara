@@ -1352,6 +1352,8 @@ form > fieldset > legend { padding: 0 0 14px; font-size: 22px; font-weight: 800;
 .a11y-paper.go .a11y-foot { animation-delay: .5s; }
 .a11y-paper.go.closing .a11y-h, .a11y-paper.go.closing .a11y-x, .a11y-paper.go.closing .a11y-sec, .a11y-paper.go.closing .a11y-size, .a11y-paper.go.closing .a11y-tile, .a11y-paper.go.closing .a11y-foot { animation: none; opacity: 0; transition: opacity .15s ease; }
 .a11y-fab:active { transform: scale(.92); }
+/* with the panel's own "stop animation" on, nothing opens the circle, so the panel is simply shown */
+html.a11y-reduce-motion .a11y-paper.MuiPaper-root { clip-path: none; }
 @media (prefers-reduced-motion: reduce) {
   .a11y-paper.MuiPaper-root, .a11y-paper.MuiPaper-root.go, .a11y-paper.MuiPaper-root.go.closing { animation: none; clip-path: none; }
   .a11y-paper.go * { animation: none !important; }
