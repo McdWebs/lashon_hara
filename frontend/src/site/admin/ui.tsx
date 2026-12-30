@@ -61,6 +61,7 @@ export const NAV = {
   bag: () => <Ico size={22}><path d="M5.5 8h13l-1 12h-11l-1-12z" /><path d="M9 8V6.5a3 3 0 0 1 6 0V8" /></Ico>,
   mic: () => <Ico size={22}><rect x="9" y="3.5" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0" /><path d="M12 18v2.5" /></Ico>,
   globe: () => <Ico size={22}><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17" /><path d="M12 3.5c5 5 5 12 0 17-5-5-5-12 0-17z" /></Ico>,
+  school: () => <Ico size={22}><path d="M2.5 9.500L12 5l9.500 4.500L12 14 2.500 9.500z" /><path d="M6.500 11.500v5c3 2.500 8 2.500 11 0v-5" /><path d="M21.500 9.500v5" /></Ico>,
   tag: () => <Ico size={22}><path d="M4 12.5V4h8.5l7.5 7.5-8.5 8.5L4 12.5z" /><circle cx="8.5" cy="8.5" r="1.2" /></Ico>,
   folder: () => <Ico size={22}><path d="M3.5 6.5h6l2 2h9v10h-17v-12z" /></Ico>,
   sliders: () => <Ico size={22}><path d="M4 7h9" /><path d="M17 7h3" /><circle cx="15" cy="7" r="2" /><path d="M4 17h3" /><path d="M11 17h9" /><circle cx="9" cy="17" r="2" /></Ico>,

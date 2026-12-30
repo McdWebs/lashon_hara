@@ -10,17 +10,18 @@ import { NewCollectionSection } from "../admin/NewCollectionSection";
 import { MediaSection } from "../admin/MediaSection";
 import { CategoriesSection } from "../admin/CategoriesSection";
 import { ProductsSection } from "../admin/ProductsSection";
+import { SchoolRequestsSection } from "../admin/SchoolRequestsSection";
 import { ShopSection } from "../admin/ShopSection";
 import { StatsSection } from "../admin/StatsSection";
 import { StoriesSection } from "../admin/StoriesSection";
 import { AdminContext, Brand, ERRORS, I, NAV, errorText, type AdminTools } from "../admin/ui";
 import "../admin.css";
 
-type SectionKey = "stats" | "media" | "stories" | "lectures" | "calendar" | "products" | "categories" | "shop" | "newCollection" | "images" | "counter" | "flags";
+type SectionKey = "stats" | "schoolRequests" | "media" | "stories" | "lectures" | "calendar" | "products" | "categories" | "shop" | "newCollection" | "images" | "counter" | "flags";
 type Section = { key: SectionKey; label: string; text: string; page: string; icon: () => ReactNode };
 type Group = { key: string; label: string; icon: () => ReactNode; sections: Section[] };
 
-/** The four tabs of the admin, in reading order, and what each one holds. */
+/** The five tabs of the admin, in reading order, and what each one holds. */
 const GROUPS: Group[] = [
   { key: "stats", label: "מספרים", icon: NAV.chart, sections: [
     { key: "stats", label: "סטטיסטיקות", text: "", page: "/", icon: NAV.chart },
@@ -30,6 +31,9 @@ const GROUPS: Group[] = [
     { key: "categories", label: "קטגוריות", text: "איך המוצרים מחולקים", page: "/shop", icon: NAV.folder },
     { key: "shop", label: "עמוד החנות", text: "לשוניות, מיון וטווחי מחיר", page: "/shop", icon: NAV.sliders },
     { key: "newCollection", label: "הקולקציה החדשה", text: "מה שמוצג בעמוד הבית", page: "/", icon: NAV.spark },
+  ] },
+  { key: "schools", label: "בתי ספר", icon: NAV.school, sections: [
+    { key: "schoolRequests", label: "בקשות מבתי ספר", text: "", page: "/join?panel=school", icon: NAV.school },
   ] },
   { key: "talks", label: "הרצאות", icon: NAV.mic, sections: [
     { key: "lectures", label: "ההרצאות", text: "מי מרצה ועל מה", page: "/activity", icon: NAV.mic },
@@ -323,6 +327,7 @@ function Manager({ onLogout }: { onLogout: (notice?: string) => void }) {
             {key === "counter" ? (stored ? <CounterSection stored={stored} onSaved={() => void reload()} /> : loading) : null}
             {key === "newCollection" ? (stored ? <NewCollectionSection stored={stored} onSaved={() => void reload()} /> : loading) : null}
             {key === "images" ? (stored ? <ImagesSection stored={stored} onSaved={() => void reload()} /> : loading) : null}
+            {key === "schoolRequests" ? <SchoolRequestsSection /> : null}
             {key === "stories" ? <StoriesSection /> : null}
             {key === "flags" ? (stored ? <FlagsSection stored={stored} onSaved={() => void reload()} /> : loading) : null}
           </div>

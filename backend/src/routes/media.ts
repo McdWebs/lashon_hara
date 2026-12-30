@@ -6,6 +6,7 @@ import { z } from "zod";
 import { Media } from "../models/Media.js";
 import { issueToken, loginAllowed, passwordMatches, recordFailedLogin, requireAdmin } from "../services/adminAuth.js";
 import { adminConfigRouter } from "./siteConfig.js";
+import { adminSchoolRequestsRouter } from "./schoolRequests.js";
 import { adminStoriesRouter } from "./stories.js";
 import { adminProductsRouter } from "./adminProducts.js";
 import { adminStatsRouter } from "./adminStats.js";
@@ -62,6 +63,7 @@ adminRouter.post("/login", (req, res) => {
 adminRouter.use(requireAdmin);
 adminRouter.use(adminConfigRouter);
 adminRouter.use(adminStoriesRouter);
+adminRouter.use(adminSchoolRequestsRouter);
 adminRouter.use(adminProductsRouter);
 adminRouter.use(adminStatsRouter);
 
