@@ -4,6 +4,8 @@ import { t, Link, useNavigate } from "../i18n";
 import { Dialog } from "@mui/material";
 import { Check, Choice, Field, FormShell, Panel, Reveal, Toggle, useSiteForm } from "../forms";
 import { useContact } from "../contact";
+import { startSchoolOrder } from "../../lib/schoolOrder";
+import { SchoolDeliveryField } from "../SchoolDeliveryField";
 import { clearSchoolDraft, loadSchoolDraft, saveSchoolDraft } from "../schoolDraft";
 import { useSiteConfig } from "../../lib/siteConfig";
 import { useSlotImages } from "../../lib/siteImages";
@@ -86,6 +88,7 @@ function LectureVideo() {
 /**
  * A school's bracelet request. When it is complete, a window asks whether they would like a lecture too:
  * yes takes them to the lecture calendar (nothing is sent yet), bracelets only sends the request.
+ * The bracelets are free; sending goes on to the payment page, where the delivery is paid.
  */
 function SchoolForm({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
@@ -96,7 +99,6 @@ function SchoolForm({ onClose }: { onClose: () => void }) {
   // "Are you sure?" after choosing bracelets only.
   const [confirming, setConfirming] = useState(false);
   // How the request is sent: bracelets only, or with a note that they would like a lecture too.
-  const [interested, setInterested] = useState(false);
   const interestedNow = useRef(false);
   const form = useSiteForm(
     {
@@ -114,13 +116,24 @@ function SchoolForm({ onClose }: { onClose: () => void }) {
       ages: { required: true },
       bracelets: { required: true, kind: "num" },
       distribution: { required: true },
+      delivery: { required: true, kind: "choice" },
     },
     {
-      kind: "school_order",
       initial: { gender: "mixed", ...loadSchoolDraft()?.values },
-      toPayload: (v) => (interestedNow.current ? { ...v, lectureInterest: true } : { ...v, noLectureReason: reason.trim() }),
+      captcha: true,
+      send: async ({ delivery, ...v }, captchaToken) => {
+        const details = interestedNow.current ? { ...v, lectureInterest: true } : { ...v, noLectureReason: reason.trim() };
+        try {
+          const payPage = await startSchoolOrder(details, delivery, window.location.pathname, captchaToken);
+          clearSchoolDraft();
+          onClose();
+          navigate(payPage);
+        } catch (err) {
+          const code = err instanceof Error ? err.message : "";
+          throw new Error(code === "captcha_failed" ? t("אימות אנושי לא נטען. נסו לרענן את הדף.") : t("השליחה לא הצליחה. מה שכתבתם נשמר — נסו שוב."), { cause: err });
+        }
+      },
       gate: () => { setAsking(true); return true; },
-      onSent: () => clearSchoolDraft(),
     },
   );
 
@@ -137,7 +150,6 @@ function SchoolForm({ onClose }: { onClose: () => void }) {
   }
   function interest() {
     interestedNow.current = true;
-    setInterested(true);
     setAsking(false);
     void form.submitNow();
   }
@@ -152,7 +164,6 @@ function SchoolForm({ onClose }: { onClose: () => void }) {
   }
   function confirmSend() {
     interestedNow.current = false;
-    setInterested(false);
     setConfirming(false);
     setAsking(false);
     void form.submitNow();
@@ -160,7 +171,7 @@ function SchoolForm({ onClose }: { onClose: () => void }) {
 
   return (
     <>
-      <FormShell form={form} submitLabel={t("המשך")} thanksTitle={t("הבקשה נקלטה.")} thanksText={t(interested ? "נחזור אליכם לאחר בדיקת הפרטים, גם לגבי ההרצאה." : "נחזור אליכם לאחר בדיקת הפרטים.")}>
+      <FormShell form={form} submitLabel={t("המשך")}>
         <div className="two">
           <Field f={form.field("name")} label={t("שם מלא")} auto="name" />
           <Field f={form.field("role")} label={t("תפקיד")} />
@@ -189,6 +200,7 @@ function SchoolForm({ onClose }: { onClose: () => void }) {
         />
         <Field f={form.field("ages")} label={t("גילאים")} note={t("למשל: י׳–י״ב")} />
         <Field f={form.field("distribution")} label={t("איך חשבתם לחלק את הצמידים?")} rows={3} />
+        <SchoolDeliveryField {...form.field("delivery")} />
       </FormShell>
 
       <Dialog open={asking} onClose={() => setAsking(false)} disablePortal slotProps={{ paper: { className: "ask-paper", role: "dialog", "aria-label": t("הזמנת הרצאה") } }}>
@@ -202,7 +214,7 @@ function SchoolForm({ onClose }: { onClose: () => void }) {
             <div className="ask-or">{t("או")}</div>
             <div className="ask-b">
               <button type="button" className="btn btn-ink" onClick={interest}><span>{t("נשמח להרצאה, חזרו אלינו")}</span></button>
-              <p className="ask-s">{t("נשלח את בקשת הצמידים ונסמן שאתם מעוניינים גם בהרצאה. נחזור אליכם לתיאום תאריך.")}</p>
+              <p className="ask-s">{t("נשלח את בקשת הצמידים ונסמן שאתם מעוניינים גם בהרצאה. נעבור לתשלום על המשלוח, ונחזור אליכם לתיאום תאריך.")}</p>
               <div className="ask-or">{t("או")}</div>
               <div className={`fld${reasonError ? " bad" : ""}`}>
                 <label htmlFor="no-lecture-reason">{t("למה לא הרצאה?")}<span className="req" aria-hidden="true"> *</span></label>
@@ -228,7 +240,7 @@ function SchoolForm({ onClose }: { onClose: () => void }) {
 
       <Dialog open={confirming} onClose={() => setConfirming(false)} disablePortal slotProps={{ paper: { className: "ask-paper ask-confirm", role: "alertdialog", "aria-label": t("אישור שליחה בלי הרצאה") } }}>
         <h3 className="ask-h disp">{t("בטוחים שלא רוצים הרצאה?")}</h3>
-        <p className="ask-p">{t("הבקשה תישלח עם הצמידים בלבד.")}</p>
+        <p className="ask-p">{t("הבקשה תישלח עם הצמידים בלבד, ונעבור לתשלום על המשלוח.")}</p>
         <button type="button" className="btn btn-ink" onClick={confirmSend}><span>{t("כן, לשלוח בלי הרצאה")}</span></button>
         <button type="button" className="btn btn-red" onClick={() => { setConfirming(false); lecture(); }}><span>{t("להזמין הרצאה")}</span><Icon.arrow /></button>
         <button type="button" className="btn btn-line" onClick={() => setConfirming(false)}><span>{t("חזרה")}</span></button>

@@ -2,6 +2,7 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import { z } from "zod";
 import { Submission } from "../models/Submission.js";
+import { schoolPayments, type SchoolPayment } from "../services/schoolOrder.js";
 import { requireAdmin } from "../services/adminAuth.js";
 
 const KINDS: Array<"school_order" | "school"> = ["school_order", "school"];
@@ -19,6 +20,12 @@ adminSchoolRequestsRouter.get("/school-requests", async (_req, res) => {
     return;
   }
   const docs = await Submission.find({ kind: { $in: KINDS } }).sort({ createdAt: -1 }).limit(1000).lean();
+  const orderIds = docs.flatMap((d) => (d.orderId ? [d.orderId] : []));
+  // The requests still show when the store does not answer, only without their payment.
+  const payments = await schoolPayments(orderIds).catch((err) => {
+    console.error("school payments lookup failed", err instanceof Error ? err.message : err);
+    return new Map<number, SchoolPayment>();
+  });
   res.json({
     items: docs.map((d) => {
       const own = (d.payload ?? {}) as Record<string, unknown>;
@@ -32,6 +39,9 @@ adminSchoolRequestsRouter.get("/school-requests", async (_req, res) => {
         kind: isLecture ? "lecture" : "bracelets",
         date: d.createdAt,
         handledAt: d.handledAt ?? null,
+        orderId: d.orderId ?? null,
+        payment: (d.orderId && payments.get(d.orderId)) || null,
+        delivery: text(p.delivery, 20),
         school: text(p.school),
         city: text(p.city),
         street: text(p.street),

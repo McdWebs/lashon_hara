@@ -38,7 +38,9 @@ type Options = {
   kind?: string;
   initial?: Values;
   /** Replaces the default send to /api/forms. Throw to show a failure and keep what was typed. */
-  send?: (values: Values) => Promise<void>;
+  send?: (values: Values, captchaToken: string) => Promise<void>;
+  /** Asks for the spam check on a form that has its own `send`. */
+  captcha?: boolean;
   onSent?: (values: Values) => void;
   toPayload?: (values: Values) => Record<string, unknown>;
   /** Runs once the form is valid, before sending. Return true to hold the send (to ask something first); call `submitNow` to carry on. */
@@ -56,8 +58,8 @@ export function useSiteForm(rules: Record<string, Rule>, options: Options = {}) 
   const honey = useRef<HTMLInputElement>(null);
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
-  // Forms with their own `send` (checkout) are not spam targets and skip the check.
-  const needsCaptcha = captchaEnabled && !options.send;
+  // Forms with their own `send` (checkout) are not spam targets and skip the check unless they ask for it.
+  const needsCaptcha = captchaEnabled && (!options.send || Boolean(options.captcha));
   // Several forms can share a page, so ids are unique per form.
   const uid = useId();
 
@@ -119,14 +121,11 @@ export function useSiteForm(rules: Record<string, Rule>, options: Options = {}) 
         return;
       }
       if (options.send) {
-        await options.send(values);
+        await options.send(values, captchaToken);
       } else {
         const payload = options.toPayload ? options.toPayload(values) : values;
         const result = await submitForm(options.kind ?? "contact", window.location.pathname, payload, captchaToken);
         if (!result.ok) {
-          // A token works once, so the next try needs a fresh one.
-          setCaptchaToken("");
-          setCaptchaReset((n) => n + 1);
           throw new Error(result.error === "captcha_failed" ? t("אימות אנושי לא נטען. נסו לרענן את הדף.") : t("השליחה לא הצליחה. מה שכתבתם נשמר — נסו שוב."));
         }
         const event = options.kind ? COMPLETED_EVENT[options.kind] : undefined;
@@ -135,6 +134,11 @@ export function useSiteForm(rules: Record<string, Rule>, options: Options = {}) 
       }
       options.onSent?.(values);
     } catch (err) {
+      if (needsCaptcha) {
+        // A token works once, so the next try needs a fresh one.
+        setCaptchaToken("");
+        setCaptchaReset((n) => n + 1);
+      }
       setFailed(err instanceof Error ? err.message : t("משהו השתבש. נסו שוב."));
     } finally {
       sending.current = false;

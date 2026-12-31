@@ -66,7 +66,7 @@ export function ConfirmationPage() {
           if (!cleared.current) {
             cleared.current = true;
             sessionStorage.removeItem("lh-last-order");
-            clearCart();
+            if (!order.school) clearCart();
             track("checkout_completed", { orderId: order.id, value: Number(order.total) || 0, currency: order.currency || "ILS" });
           }
           return;

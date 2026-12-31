@@ -13,7 +13,7 @@ export class WcAdminError extends Error {
 
 type Raw = Record<string, any>;
 
-async function wc(path: string, init: RequestInit = {}) {
+export async function wc(path: string, init: RequestInit = {}) {
   const res = await fetch(`${env.wcOrigin}/wp-json/wc/v3${path}`, {
     ...init,
     headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": "lashon-hara-bff", Authorization: `Basic ${auth()}` },

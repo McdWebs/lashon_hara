@@ -3,6 +3,7 @@ import { Router } from "express";
 import { rateLimit } from "../middleware/rateLimit.js";
 import { z } from "zod";
 import { env } from "../config/env.js";
+import { SCHOOLS_PRODUCT_ID } from "../services/schoolOrder.js";
 
 /**
  * The payment screen's data. A customer arrives with an order id and the order key from the checkout, so the key is
@@ -30,6 +31,7 @@ type WcOrder = {
   shipping: { first_name: string; last_name: string; city: string; address_1: string; address_2: string };
   shipping_lines: Array<{ method_title: string }>;
   line_items: Array<{
+    product_id: number;
     name: string;
     quantity: number;
     subtotal: string;
@@ -98,13 +100,16 @@ payRouter.get("/:id", async (req, res) => {
       status: order.status,
       paid: PAID.has(order.status),
       payable: PAYABLE.has(order.status),
+      /** Made from the school form, not from the shopping cart, so paying it must leave the cart alone. */
+      school: order.line_items.some((item) => item.product_id === SCHOOLS_PRODUCT_ID),
       currency: order.currency,
       items: order.line_items.map((item) => ({
         name: item.name,
         quantity: item.quantity,
         total: item.total,
         image: item.image?.src || undefined,
-        options: (item.meta_data ?? [])
+        // A school's line holds its whole form; the payer does not need it read back.
+        options: (item.product_id === SCHOOLS_PRODUCT_ID ? [] : (item.meta_data ?? []))
           .filter((m) => !m.key.startsWith("_") && typeof m.display_value === "string")
           .map((m) => `${m.display_key ?? m.key}: ${String(m.display_value).replace(/<[^>]*>/g, "")}`),
       })),

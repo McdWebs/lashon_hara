@@ -4,6 +4,8 @@ export type PayOrder = {
   paid: boolean;
   /** Still waiting for payment, so the card form can be shown. */
   payable: boolean;
+  /** A school's bracelet order, which did not come from the cart. */
+  school?: boolean;
   currency: string;
   items: Array<{ name: string; quantity: number; total: string; image?: string; options: string[] }>;
   subtotal: string;

@@ -11,7 +11,10 @@ import {
 import { useState } from "react";
 import { LoadingButton } from "./States";
 import { track } from "../lib/analytics";
-import { submitForm } from "../lib/forms";
+import { startSchoolOrder } from "../lib/schoolOrder";
+import { useNavigate } from "../site/i18n";
+import { SchoolDeliveryField } from "../site/SchoolDeliveryField";
+import { fieldError, type Rule } from "../site/forms";
 import { Turnstile, captchaEnabled } from "../site/Turnstile";
 
 const REQUIRED_FIELDS = [
@@ -32,7 +35,14 @@ const REQUIRED_FIELDS = [
 
 type FieldName = (typeof REQUIRED_FIELDS)[number];
 
+/** Fields that need more than being filled in. */
+const RULES: Partial<Record<FieldName, Rule>> = {
+  email: { required: true, kind: "email" },
+  phone: { required: true, kind: "tel" },
+};
+
 export function SchoolsOrderForm() {
+  const navigate = useNavigate();
   const [values, setValues] = useState<Record<FieldName, string>>({
     name: "",
     role: "",
@@ -51,8 +61,8 @@ export function SchoolsOrderForm() {
   const [gender, setGender] = useState("mixed");
   const [touched, setTouched] = useState<Set<string>>(new Set());
   const [attemptedSubmit, setAttemptedSubmit] = useState(false);
-  const [status, setStatus] = useState<"idle" | "loading" | "ok">("idle");
-  const [saved, setSaved] = useState(true);
+  const [status, setStatus] = useState<"idle" | "loading" | "failed">("idle");
+  const [delivery, setDelivery] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
   const [captchaReset, setCaptchaReset] = useState(0);
 
@@ -66,40 +76,28 @@ export function SchoolsOrderForm() {
 
   function requiredError(name: FieldName): string | undefined {
     if (!touched.has(name) && !attemptedSubmit) return undefined;
-    return values[name] ? undefined : "שדה חובה";
+    return fieldError(values[name], RULES[name] ?? { required: true }) || undefined;
   }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const hasEmptyRequired = REQUIRED_FIELDS.some((name) => !values[name]);
-    if (hasEmptyRequired) {
+    const incomplete = !delivery || REQUIRED_FIELDS.some((name) => fieldError(values[name], RULES[name] ?? { required: true }));
+    if (incomplete) {
       setAttemptedSubmit(true);
       return;
     }
     track("school_contact_started", { source: "school_order_form" });
     if (captchaEnabled && !captchaToken) return;
     setStatus("loading");
-    const result = await submitForm("school_order", "/shop/product/schools", {
-      ...values,
-      gender,
-    }, captchaToken);
-    if (!result.ok) {
+    try {
+      const payPage = await startSchoolOrder({ ...values, gender }, delivery, "/shop/product/schools", captchaToken);
+      track("school_contact_completed", { saved: true, source: "school_order_form" });
+      navigate(payPage);
+    } catch {
       setCaptchaToken("");
       setCaptchaReset((n) => n + 1);
+      setStatus("failed");
     }
-    setSaved(result.saved);
-    track("school_contact_completed", { saved: result.saved, source: "school_order_form" });
-    setStatus("ok");
-  }
-
-  if (status === "ok") {
-    return (
-      <Alert severity={saved ? "success" : "warning"} sx={{ mt: 3 }}>
-        {saved
-          ? "הבקשה נקלטה. נחזור אליכם לאחר בדיקת הפרטים. אל תשכחו לשלוח את טופס ההצהרה ב-WhatsApp."
-          : "השמירה לשרת נכשלה — פנו ב-WhatsApp 052-7027348."}
-      </Alert>
-    );
   }
 
   return (
@@ -300,12 +298,22 @@ export function SchoolsOrderForm() {
         />
       </Box>
 
+      <Box sx={{ mb: 2.5 }}>
+        <SchoolDeliveryField value={delivery} onChange={setDelivery} error={attemptedSubmit && !delivery ? "יש לבחור אפשרות" : ""} />
+      </Box>
+
       <Box sx={{ mb: 2 }}>
         <Turnstile onToken={setCaptchaToken} resetKey={captchaReset} />
       </Box>
 
+      {status === "failed" ? (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          השליחה לא הצליחה. מה שכתבתם נשמר, נסו שוב. אם זה חוזר, פנו ב-WhatsApp 052-7027348.
+        </Alert>
+      ) : null}
+
       <LoadingButton type="submit" variant="contained" loading={status === "loading"} disabled={captchaEnabled && !captchaToken}>
-        שליחת בקשה
+        להמשך לתשלום על המשלוח
       </LoadingButton>
     </Box>
   );

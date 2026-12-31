@@ -1311,3 +1311,5 @@ p.adm-cprods { padding: 14px; }
 .adm-reqs dt { color: var(--muted); }
 .adm-reqs dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .adm-reqs footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; padding-top: 8px; border-top: 1px solid var(--line); }
+.adm-root .adm-reqs .pay { margin-top: 6px; font-size: 15px; font-weight: 700; }
+.adm-root .adm-reqs .pay.due { color: var(--red2); }

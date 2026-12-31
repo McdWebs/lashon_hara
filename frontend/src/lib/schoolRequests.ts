@@ -6,6 +6,11 @@ export type SchoolRequest = {
   kind: "bracelets" | "lecture";
   date: string;
   handledAt: string | null;
+  /** The store order that charges for the delivery. Null on lectures and on requests from before it was charged. */
+  orderId: number | null;
+  /** The order's status in the store; null when the store did not say. */
+  payment: { status: string; total: string } | null;
+  delivery: string;
   school: string;
   city: string;
   street: string;

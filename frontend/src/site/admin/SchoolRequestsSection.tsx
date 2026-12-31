@@ -10,9 +10,25 @@ function typeText(r: SchoolRequest) {
   return r.lectureInterest ? "צמידים, מעוניינים גם בהרצאה" : "צמידים";
 }
 
+const DELIVERY: Record<string, string> = { pickup: "איסוף מנקודת Epost", courier: "שליח עד בית הספר" };
+
+/** Whether the delivery was paid. `due` is what the team should notice before sending anything. */
+function paymentText(r: SchoolRequest): { text: string; due: boolean } | null {
+  if (r.kind === "lecture") return null;
+  if (!r.orderId) return { text: "ללא תשלום משלוח", due: true };
+  const order = `הזמנה ${r.orderId}`;
+  if (!r.payment) return { text: `${order}: לא הצלחנו לבדוק את התשלום`, due: true };
+  const { status, total } = r.payment;
+  if (status === "processing" || status === "completed") return { text: `שולם ₪${Number(total)}, ${order}`, due: false };
+  if (status === "refunded") return { text: `התשלום הוחזר, ${order}`, due: true };
+  if (status === "cancelled") return { text: `ההזמנה בוטלה, ${order}`, due: true };
+  return { text: `עדיין לא שולם, ${order}`, due: true };
+}
+
 function rows(r: SchoolRequest): Array<[string, string]> {
   const all: Array<[string, string]> = [
     ["כתובת", [r.street, r.city].filter(Boolean).join(", ")],
+    ["משלוח", DELIVERY[r.delivery] ?? ""],
     ["הרצאה", r.lecture],
     ["תאריך שביקשו", r.lectureDate],
     ["קהל", r.audience],
@@ -67,7 +83,7 @@ export function SchoolRequestsSection() {
 
   return (
     <div className="adm-section">
-      <SectionHead title="בקשות מבתי ספר" text="בקשות לצמידים ולהרצאות שנשלחו מהאתר. הן לא עוברות תשלום, ולכן לא מופיעות בעסקאות של החנות." />
+      <SectionHead title="בקשות מבתי ספר" text="בקשות לצמידים ולהרצאות שנשלחו מהאתר. בקשת צמידים ששולם עליה משלוח מופיעה גם בעסקאות של החנות." />
 
       <div className="adm-seg" role="group" aria-label="סינון">
         {([["open", "לטיפול"], ["done", "טופלו"], ["all", "הכול"]] as const).map(([key, label]) => (
@@ -81,13 +97,16 @@ export function SchoolRequestsSection() {
       {items && visible.length === 0 ? <p className="adm-loading">{all.length === 0 ? "עדיין לא התקבלו בקשות." : filter === "open" ? "כל הבקשות טופלו." : "אין בקשות בסינון הזה."}</p> : null}
 
       <ul className="adm-reqs">
-        {visible.map((r) => (
+        {visible.map((r) => {
+          const payment = paymentText(r);
+          return (
           <li key={r.id} className={`adm-sec${r.handledAt ? " done" : ""}`}>
             <header>
               <div>
                 <h2>{r.school || "ללא שם בית ספר"}</h2>
                 <p>{typeText(r)}</p>
                 <small>{dateText(r.date)}</small>
+                {payment ? <p className={`pay${payment.due ? " due" : ""}`}>{payment.text}</p> : null}
               </div>
               {r.bracelets ? <span className="qty"><b>{r.bracelets}</b><small>צמידים</small></span> : null}
             </header>
@@ -104,7 +123,8 @@ export function SchoolRequestsSection() {
               {r.handledAt ? <small>סומן ב־{dateText(r.handledAt)}</small> : null}
             </footer>
           </li>
-        ))}
+          );
+        })}
       </ul>
     </div>
   );

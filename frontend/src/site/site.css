@@ -1367,3 +1367,15 @@ html.a11y-reduce-motion .a11y-paper.MuiPaper-root { clip-path: none; }
 .sg-h { margin: 0 0 18px; font-size: 40px; line-height: 1; }
 .sg-img { display: block; width: 100%; height: auto; border-radius: 12px; }
 @media (max-width: 520px) { .sg-paper.MuiPaper-root { padding: 36px 14px 16px; } .sg-h { font-size: 32px; } }
+
+/* A school's delivery choice, inside the bracelet request forms. */
+.sdel .rates { display: flex; flex-direction: column; gap: 10px; }
+.sdel .rate { position: relative; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 16px; border: 1px solid #CFCFCF; background: #FFFFFF; font-size: 15px; line-height: 1.4; cursor: pointer; transition: border-color .25s ease; }
+.sdel .rate > span:nth-child(3) { flex: 1; }
+.sdel.fld .rate input { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; }
+.sdel .rd { flex: none; width: 20px; height: 20px; border-radius: 999px; border: 2px solid var(--ink); display: flex; align-items: center; justify-content: center; }
+.sdel .rd::after { content: ''; width: 10px; height: 10px; border-radius: 999px; background: var(--red); transform: scale(0); transition: transform .35s cubic-bezier(.3,1.5,.4,1); }
+.sdel .rate:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.sdel .rate input:checked + .rd::after { transform: scale(1); }
+.sdel .rate input:focus-visible + .rd { outline: 2px solid var(--red); outline-offset: 3px; }
+.sdel.bad .rate { border-color: var(--red); }

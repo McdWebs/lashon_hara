@@ -13,6 +13,8 @@ const submissionSchema = new mongoose.Schema(
     shown: { type: Boolean, default: false },
     /** School requests only: when the team marked it as handled. Empty while it is still open. */
     handledAt: { type: Date },
+    /** Bracelet requests: the store order that charges for the delivery. Missing on requests from before it was charged. */
+    orderId: { type: Number },
   },
   { timestamps: true },
 );

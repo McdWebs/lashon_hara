@@ -15,6 +15,7 @@ import { healthRouter } from "./routes/health.js";
 import { storiesRouter } from "./routes/stories.js";
 import { adminRouter, mediaRouter } from "./routes/media.js";
 import { payRouter } from "./routes/pay.js";
+import { schoolOrdersRouter } from "./routes/schoolOrders.js";
 import { siteConfigRouter } from "./routes/siteConfig.js";
 import { sitemapRouter } from "./routes/sitemap.js";
 import { statsRouter } from "./routes/stats.js";
@@ -34,6 +35,7 @@ app.use("/health", healthRouter);
 // so these only ever stop scripts; the admin login keeps its own stricter lockout.
 app.use("/api", rateLimit({ name: "api", windowMs: 60_000, max: 600 }));
 app.post("/api/forms", rateLimit({ name: "forms", windowMs: 10 * 60_000, max: 40 }));
+app.post("/api/school-orders", rateLimit({ name: "school-orders", windowMs: 10 * 60_000, max: 30 }));
 app.post("/api/checkout", rateLimit({ name: "checkout", windowMs: 10 * 60_000, max: 30 }));
 app.use("/api/cart", rateLimit({ name: "cart", windowMs: 60_000, max: 180 }));
 
@@ -41,6 +43,7 @@ app.use("/api/catalog", catalogRouter);
 app.use("/api/cart", cartRouter);
 app.use("/api/checkout", checkoutRouter);
 app.use("/api/forms", formsRouter);
+app.use("/api/school-orders", schoolOrdersRouter);
 app.use("/api/stats", statsRouter);
 app.use("/api/stories", storiesRouter);
 app.use("/api/media", mediaRouter);
