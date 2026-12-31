@@ -2,6 +2,7 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import { Submission } from "../models/Submission.js";
 import { verifyCaptcha } from "../services/captcha.js";
+import { formEmail } from "../services/formEmail.js";
 import { notifyInbox } from "../services/mail.js";
 import { commitmentPayload, submissionSchema } from "../utils/schemas.js";
 import { findCommitmentByEmail, normalizeCommitmentEmail } from "../utils/commitment.js";
@@ -69,7 +70,6 @@ formsRouter.post("/", async (req, res) => {
 
   const { captchaToken: _captchaToken, ...submission } = parsed.data;
   const doc = await Submission.create({ ...submission, payload });
-  const body = JSON.stringify(payload, null, 2);
-  await notifyInbox(`[${parsed.data.kind}] lashonhara.co.il`, body);
+  await notifyInbox(formEmail(parsed.data.kind, payload));
   res.status(201).json({ id: doc.id, ok: true });
 });

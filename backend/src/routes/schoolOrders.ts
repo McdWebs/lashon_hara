@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { z } from "zod";
 import { Submission } from "../models/Submission.js";
 import { verifyCaptcha } from "../services/captcha.js";
+import { formEmail } from "../services/formEmail.js";
 import { notifyInbox } from "../services/mail.js";
 import { createSchoolOrder, deliveryOptions } from "../services/schoolOrder.js";
 import { warmPayment } from "./pay.js";
@@ -57,7 +58,10 @@ schoolOrdersRouter.post("/", async (req, res) => {
   const payload = { ...details, delivery: deliveryId };
   const earlier = requestId ? await Submission.findOneAndUpdate({ _id: requestId, kind: "school_order", orderId: { $exists: false } }, { payload }) : null;
   const saved = earlier ?? (await Submission.create({ kind: "school_order", sourcePath, payload }));
-  if (!earlier) void notifyInbox("[school_order] lashonhara.co.il", JSON.stringify(payload, null, 2));
+  // One email per request, sent once it is known whether the store has an order for it.
+  const tellTeam = (notice: string) => {
+    if (!earlier) void notifyInbox(formEmail("school_order", payload, notice));
+  };
 
   try {
     const delivery = (await deliveryOptions()).find((d) => d.id === deliveryId);
@@ -65,9 +69,11 @@ schoolOrdersRouter.post("/", async (req, res) => {
     const order = await createSchoolOrder(details, delivery);
     await Submission.updateOne({ _id: saved._id }, { orderId: order.id });
     res.status(201).json({ orderId: order.id, orderKey: order.key });
+    tellTeam(`המשלוח עדיין לא שולם (הזמנה ${order.id}, ₪${Number(delivery.price)}). לפני ששולחים צמידים, בדקו בניהול שהתשלום התקבל.`);
     void warmPayment(order.id, order.key);
   } catch (err) {
     console.error("school order failed", err instanceof Error ? err.message : err);
+    tellTeam("לא נוצרה הזמנה בחנות בגלל תקלה, ולכן המשלוח לא שולם. ייתכן שבית הספר ינסה שוב. המצב המעודכן מופיע בניהול.");
     res.status(502).json({ error: "store_unavailable", requestId: String(saved._id) });
   }
 });
